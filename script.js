@@ -656,7 +656,7 @@ function summonCandy() {
 
     isCandyUnlocked = true;
 
-    candyItem.hidden = false;
+    
 
     showDialogue("YOU SUMMONED THE CANDY!");
 
