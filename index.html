@@ -1,94 +1,309 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#120b24">
-<title>THE UNBEATABLE ONE</title>
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>THE UNBEATABLE ONE</title>
+
 <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div id="app">
-  <header id="hud">
-    <div id="score">SCORE <b id="scoreVal">0</b></div>
-    <div class="btns">
-      <button id="bAch" aria-label="Achievements">🏆</button>
-      <button id="bSnd" aria-label="Sound">🔇</button>
-      <button id="bFs" aria-label="Fullscreen">⛶</button>
-      <button id="bExit" class="exit">Exit</button>
+
+</head><body><!-- MAIN GAME -->
+<main id="game">
+
+    <!-- TOP HUD -->
+    <header class="game-header">
+
+        <div class="game-title">
+            <h1>THE UNBEATABLE ONE</h1>
+            <p>Good luck defeating him.</p>
+        </div>
+
+        <div class="game-stats">
+
+            <div class="score-box">
+                <span>SCORE</span>
+                <strong id="score">0</strong>
+            </div>
+
+            <button id="achievementBtn">
+                🏆 Achievements
+            </button>
+
+            <button id="exitBtn">
+                EXIT
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <!-- GAME ROOM -->
+    <section id="gameRoom">
+
+        <!-- ROOM DECORATIONS -->
+        <div class="window">
+            <div class="moon"></div>
+        </div>
+
+        <div class="poster">
+            THE<br>
+            UNBEATABLE<br>
+            ONE
+        </div>
+
+        <div class="shelf"></div>
+
+        <div class="gaming-desk">
+            <div class="monitor"></div>
+        </div>
+
+        <div class="beanbag"></div>
+
+        <div class="room-door"></div>
+
+
+        <!-- STICKMAN -->
+        <div id="stickman">
+
+            <svg id="stickmanSVG"
+                 viewBox="0 0 120 220"
+                 xmlns="http://www.w3.org/2000/svg">
+
+                <!-- HEAD -->
+                <circle cx="60" cy="35" r="25"
+                        fill="white" stroke="black"
+                        stroke-width="3"/>
+
+                <!-- EYES -->
+                <circle cx="51" cy="32" r="2.5" fill="black"/>
+                <circle cx="69" cy="32" r="2.5" fill="black"/>
+
+                <!-- ARROGANT MOUTH -->
+                <path d="M53 44 Q62 39 69 43"
+                      stroke="black"
+                      stroke-width="2"
+                      fill="none"/>
+
+                <!-- BODY -->
+                <path d="M60 60 L60 135"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+                <!-- LEFT ARM -->
+                <path d="M60 75 L28 100 L40 120"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- RIGHT ARM -->
+                <path d="M60 75 L92 100 L80 120"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- LEFT LEG -->
+                <path d="M60 135 L38 185"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- RIGHT LEG -->
+                <path d="M60 135 L82 185"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- FEET -->
+                <path d="M38 185 L25 190"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+                <path d="M82 185 L95 190"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+            </svg>
+
+        </div>
+
+
+        <!-- STICKMAN DIALOGUE -->
+        <div id="dialogueBox">
+            Too slow.
+        </div>
+
+
+        <!-- GAME INSTRUCTIONS -->
+        <div id="gameHint">
+            DRAG & THROW OBJECTS AT HIM!
+        </div>
+
+
+        <!-- THROWING AREA -->
+        <div id="throwArea"></div>
+
+
+        <!-- CANDY NOT AVAILABLE INITIALLY -->
+        <div id="candyEffect"></div>
+
+    </section>
+
+
+    <!-- BOTTOM INVENTORY -->
+    <footer id="inventorySection">
+
+        <div class="inventory-heading">
+            <span>YOUR INVENTORY</span>
+            <span>DRAG TO THROW</span>
+        </div>
+
+        <div id="inventory">
+
+            <!-- NORMAL OBJECTS -->
+            <div class="inventory-item"
+                 data-object="slipper">
+                <span>🩴</span>
+                <small>Slipper</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="egg">
+                <span>🥚</span>
+                <small>Egg</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="tomato">
+                <span>🍅</span>
+                <small>Tomato</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="ball">
+                <span>⚽</span>
+                <small>Ball</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="chair">
+                <span>🪑</span>
+                <small>Chair</small>
+            </div>
+
+
+            <!-- SECRET SEQUENCE OBJECTS -->
+            <div class="inventory-item"
+                 data-object="camera">
+                <span>📷</span>
+                <small>Camera</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="axe">
+                <span>🪓</span>
+                <small>Axe</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="notebook">
+                <span>📓</span>
+                <small>Notebook</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="drum">
+                <span>🥁</span>
+                <small>Drum</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="yoyo">
+                <span>🪀</span>
+                <small>Yoyo</small>
+            </div>
+
+
+            <!-- SECRET CANDY SLOT -->
+            <div id="candyItem"
+                 class="inventory-item candy-item"
+                 data-object="candy"
+                 hidden>
+
+                <span>🍬</span>
+                <small>Candy</small>
+
+            </div>
+
+        </div>
+
+    </footer>
+
+
+    <!-- ACHIEVEMENTS PANEL -->
+    <section id="achievementPanel" hidden>
+
+        <div class="panel-content">
+
+            <button id="closeAchievements">✕</button>
+
+            <h2>🏆 ACHIEVEMENTS</h2>
+
+            <h3>🤡 HALL OF SHAME</h3>
+
+            <div id="shameAchievements"></div>
+
+            <h3>👑 HALL OF FAME</h3>
+
+            <div id="fameAchievements"></div>
+
+        </div>
+
+    </section>
+
+
+    <!-- EXIT CONFIRMATION -->
+    <section id="exitPanel" hidden>
+
+        <div class="exit-content">
+
+            <h2 id="exitMessage">
+                Leaving already? We just started!
+            </h2>
+
+            <button id="stayBtn">
+                Stay and fight
+            </button>
+
+            <button id="leaveBtn">
+                I'm leaving
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- ACHIEVEMENT NOTIFICATION -->
+    <div id="achievementNotification" hidden>
+
+        <span>🏆</span>
+
+        <div>
+            <strong>Achievement Unlocked!</strong>
+            <p id="notificationText"></p>
+        </div>
+
     </div>
-  </header>
 
-  <main id="stage">
-    <svg id="room" viewBox="0 0 360 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1038"/><stop offset="1" stop-color="#2a1a55"/></linearGradient>
-        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1233"/><stop offset="1" stop-color="#07040f"/></linearGradient>
-        <linearGradient id="moon" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#b9b4ff" stop-opacity=".5"/><stop offset="1" stop-color="#7c6cff" stop-opacity="0"/></linearGradient>
-        <radialGradient id="glow"><stop offset="0" stop-color="#8a5cff" stop-opacity=".55"/><stop offset="1" stop-color="#8a5cff" stop-opacity="0"/></radialGradient>
-        <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
-      </defs>
-      <rect width="360" height="640" fill="url(#wall)"/>
-      <rect y="470" width="360" height="170" fill="url(#floor)"/>
-      <g stroke="#2d1f52" stroke-width="1" opacity=".6"><path d="M0 500H360M0 535H360M0 585H360M60 470L-30 640M150 470L120 640M240 470L270 640M330 470L400 640"/></g>
-      <rect y="466" width="360" height="6" fill="#0d0820"/>
-      <!-- window -->
-      <rect x="40" y="70" width="110" height="150" rx="4" fill="#0b1030" stroke="#3b2a72" stroke-width="6"/>
-      <circle cx="112" cy="115" r="16" fill="#e8e6ff"/><circle cx="118" cy="110" r="14" fill="#0b1030"/>
-      <g fill="#fff" opacity=".8"><circle cx="62" cy="95" r="1.2"/><circle cx="85" cy="140" r="1"/><circle cx="130" cy="170" r="1.2"/><circle cx="70" cy="190" r="1"/></g>
-      <path d="M95 70V220M40 145H150" stroke="#3b2a72" stroke-width="4"/>
-      <polygon points="40,220 150,220 270,470 60,470" fill="url(#moon)" opacity=".55"/>
-      <!-- poster -->
-      <g transform="rotate(-3 270 120)"><rect x="228" y="70" width="80" height="106" fill="#15264f" stroke="#6b4fd0" stroke-width="3"/><circle cx="268" cy="115" r="22" fill="#ff5fa2" opacity=".85"/><path d="M228 176l30-34 20 20 30-26v40z" fill="#0b0f2a"/></g>
-      <!-- shelves -->
-      <g><rect x="200" y="215" width="130" height="6" fill="#4a3490"/><rect x="208" y="190" width="10" height="25" fill="#ff5fa2"/><rect x="220" y="196" width="9" height="19" fill="#59d8ff"/><rect x="231" y="186" width="11" height="29" fill="#ffd166"/><circle cx="300" cy="203" r="11" fill="#2fbf71"/><rect x="292" y="205" width="16" height="10" fill="#7a4b2a"/></g>
-      <!-- door -->
-      <rect x="-6" y="250" width="62" height="220" fill="#241846" stroke="#3b2a72" stroke-width="4"/><circle cx="44" cy="365" r="4" fill="#d9b86c"/><rect x="6" y="268" width="36" height="70" fill="none" stroke="#3b2a72" stroke-width="2"/>
-      <!-- desk setup -->
-      <ellipse cx="170" cy="330" rx="130" ry="90" fill="url(#glow)"/>
-      <rect x="96" y="360" width="150" height="9" rx="2" fill="#3a2a78"/><rect x="104" y="369" width="7" height="100" fill="#2a1d58"/><rect x="232" y="369" width="7" height="100" fill="#2a1d58"/>
-      <rect x="118" y="290" width="96" height="62" rx="4" fill="#0a0a1c" stroke="#5b43b8" stroke-width="3"/><rect x="123" y="295" width="86" height="52" fill="#4b2fd0"/><path d="M123 347l24-30 18 16 20-24 24 38z" fill="#7a5cff" opacity=".7"/><rect x="160" y="352" width="10" height="8" fill="#2a1d58"/>
-      <rect x="126" y="355" width="62" height="5" rx="2" fill="#16102e" stroke="#59d8ff" stroke-width="1"/><rect x="214" y="320" width="22" height="40" rx="2" fill="#14102a" stroke="#ff5fa2" stroke-width="1.5"/>
-      <!-- beanbag -->
-      <path d="M262 470c-8-40 6-62 40-62s52 22 46 62z" fill="#d94a8c"/><path d="M280 430c10-8 26-8 38 0" stroke="#ff8fc0" stroke-width="3" fill="none" opacity=".7"/>
-      <rect width="360" height="640" fill="url(#vig)"/>
-    </svg>
+</main>
 
-    <div id="man">
-      <div id="fig" class="p-hips">
-        <svg viewBox="0 0 100 160" overflow="visible">
-          <ellipse cx="50" cy="156" rx="26" ry="5" fill="#000" opacity=".4"/>
-          <g stroke="#0a0a0a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
-            <line id="legL" x1="50" y1="100" x2="38" y2="152"/><line id="legR" x1="50" y1="100" x2="62" y2="152"/>
-            <line x1="50" y1="46" x2="50" y2="100"/>
-            <polyline class="ah" points="50,54 30,72 42,90"/><polyline class="ah" points="50,54 70,72 58,90"/>
-            <polyline class="ac" points="50,56 36,70 62,72"/><polyline class="ac" points="50,56 64,70 38,72"/>
-            <line id="armL" class="af" x1="50" y1="54" x2="34" y2="94"/><line id="armR" class="af" x1="50" y1="54" x2="66" y2="94"/>
-          </g>
-          <g id="head">
-            <circle cx="50" cy="28" r="17" fill="#fff" stroke="#0a0a0a" stroke-width="3"/>
-            <g id="eyes"><circle cx="43" cy="26" r="2.6" fill="#0a0a0a"/><circle cx="57" cy="26" r="2.6" fill="#0a0a0a"/></g>
-            <g class="ex" stroke="#0a0a0a" stroke-width="2"><path d="M40 23l6 6M46 23l-6 6M54 23l6 6M60 23l-6 6"/></g>
-            <path class="ms" d="M42 34q8 6 16 0" stroke="#0a0a0a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-            <ellipse class="mo" cx="50" cy="36" rx="5" ry="4.5" fill="#0a0a0a"/>
-            <path class="mf" d="M43 36h14" stroke="#0a0a0a" stroke-width="2.4" stroke-linecap="round"/>
-          </g>
-          <text class="zzz" x="68" y="12" fill="#cfc6ff" font-size="14" font-weight="700">Z</text>
-        </svg>
-      </div>
-      <div id="bubble"></div>
-    </div>
 
-    <div id="seqmsg"></div>
-    <div id="flash"></div>
-    <div id="toasts"></div>
-  </main>
-
-  <footer id="inv"></footer>
-</div>
-
-<div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
-<div id="bye" class="hidden"><p>You left.<br>The stickman remains unbeaten.</p><button id="again">Come back</button></div>
+<!-- JAVASCRIPT -->
 <script src="script.js"></script>
-</body>
-</html>
+
+</body></html>
