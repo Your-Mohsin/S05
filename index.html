@@ -1,0 +1,309 @@
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>THE UNBEATABLE ONE</title>
+
+<link rel="stylesheet" href="style.css">
+
+</head><body><!-- MAIN GAME -->
+<main id="game">
+
+    <!-- TOP HUD -->
+    <header class="game-header">
+
+        <div class="game-title">
+            <h1>THE UNBEATABLE ONE</h1>
+            <p>Good luck defeating him.</p>
+        </div>
+
+        <div class="game-stats">
+
+            <div class="score-box">
+                <span>SCORE</span>
+                <strong id="score">0</strong>
+            </div>
+
+            <button id="achievementBtn">
+                🏆 Achievements
+            </button>
+
+            <button id="exitBtn">
+                EXIT
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <!-- GAME ROOM -->
+    <section id="gameRoom">
+
+        <!-- ROOM DECORATIONS -->
+        <div class="window">
+            <div class="moon"></div>
+        </div>
+
+        <div class="poster">
+            THE<br>
+            UNBEATABLE<br>
+            ONE
+        </div>
+
+        <div class="shelf"></div>
+
+        <div class="gaming-desk">
+            <div class="monitor"></div>
+        </div>
+
+        <div class="beanbag"></div>
+
+        <div class="room-door"></div>
+
+
+        <!-- STICKMAN -->
+        <div id="stickman">
+
+            <svg id="stickmanSVG"
+                 viewBox="0 0 120 220"
+                 xmlns="http://www.w3.org/2000/svg">
+
+                <!-- HEAD -->
+                <circle cx="60" cy="35" r="25"
+                        fill="white" stroke="black"
+                        stroke-width="3"/>
+
+                <!-- EYES -->
+                <circle cx="51" cy="32" r="2.5" fill="black"/>
+                <circle cx="69" cy="32" r="2.5" fill="black"/>
+
+                <!-- ARROGANT MOUTH -->
+                <path d="M53 44 Q62 39 69 43"
+                      stroke="black"
+                      stroke-width="2"
+                      fill="none"/>
+
+                <!-- BODY -->
+                <path d="M60 60 L60 135"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+                <!-- LEFT ARM -->
+                <path d="M60 75 L28 100 L40 120"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- RIGHT ARM -->
+                <path d="M60 75 L92 100 L80 120"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- LEFT LEG -->
+                <path d="M60 135 L38 185"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- RIGHT LEG -->
+                <path d="M60 135 L82 185"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      fill="none"/>
+
+                <!-- FEET -->
+                <path d="M38 185 L25 190"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+                <path d="M82 185 L95 190"
+                      stroke="black"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+            </svg>
+
+        </div>
+
+
+        <!-- STICKMAN DIALOGUE -->
+        <div id="dialogueBox">
+            Too slow.
+        </div>
+
+
+        <!-- GAME INSTRUCTIONS -->
+        <div id="gameHint">
+            DRAG & THROW OBJECTS AT HIM!
+        </div>
+
+
+        <!-- THROWING AREA -->
+        <div id="throwArea"></div>
+
+
+        <!-- CANDY NOT AVAILABLE INITIALLY -->
+        <div id="candyEffect"></div>
+
+    </section>
+
+
+    <!-- BOTTOM INVENTORY -->
+    <footer id="inventorySection">
+
+        <div class="inventory-heading">
+            <span>YOUR INVENTORY</span>
+            <span>DRAG TO THROW</span>
+        </div>
+
+        <div id="inventory">
+
+            <!-- NORMAL OBJECTS -->
+            <div class="inventory-item"
+                 data-object="slipper">
+                <span>🩴</span>
+                <small>Slipper</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="egg">
+                <span>🥚</span>
+                <small>Egg</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="tomato">
+                <span>🍅</span>
+                <small>Tomato</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="ball">
+                <span>⚽</span>
+                <small>Ball</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="chair">
+                <span>🪑</span>
+                <small>Chair</small>
+            </div>
+
+
+            <!-- SECRET SEQUENCE OBJECTS -->
+            <div class="inventory-item"
+                 data-object="camera">
+                <span>📷</span>
+                <small>Camera</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="axe">
+                <span>🪓</span>
+                <small>Axe</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="notebook">
+                <span>📓</span>
+                <small>Notebook</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="drum">
+                <span>🥁</span>
+                <small>Drum</small>
+            </div>
+
+            <div class="inventory-item"
+                 data-object="yoyo">
+                <span>🪀</span>
+                <small>Yoyo</small>
+            </div>
+
+
+            <!-- SECRET CANDY SLOT -->
+            <div id="candyItem"
+                 class="inventory-item candy-item"
+                 data-object="candy"
+                 hidden>
+
+                <span>🍬</span>
+                <small>Candy</small>
+
+            </div>
+
+        </div>
+
+    </footer>
+
+
+    <!-- ACHIEVEMENTS PANEL -->
+    <section id="achievementPanel" hidden>
+
+        <div class="panel-content">
+
+            <button id="closeAchievements">✕</button>
+
+            <h2>🏆 ACHIEVEMENTS</h2>
+
+            <h3>🤡 HALL OF SHAME</h3>
+
+            <div id="shameAchievements"></div>
+
+            <h3>👑 HALL OF FAME</h3>
+
+            <div id="fameAchievements"></div>
+
+        </div>
+
+    </section>
+
+
+    <!-- EXIT CONFIRMATION -->
+    <section id="exitPanel" hidden>
+
+        <div class="exit-content">
+
+            <h2 id="exitMessage">
+                Leaving already? We just started!
+            </h2>
+
+            <button id="stayBtn">
+                Stay and fight
+            </button>
+
+            <button id="leaveBtn">
+                I'm leaving
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- ACHIEVEMENT NOTIFICATION -->
+    <div id="achievementNotification" hidden>
+
+        <span>🏆</span>
+
+        <div>
+            <strong>Achievement Unlocked!</strong>
+            <p id="notificationText"></p>
+        </div>
+
+    </div>
+
+</main>
+
+
+<!-- JAVASCRIPT -->
+<script src="script.js"></script>
+
+</body></html>
