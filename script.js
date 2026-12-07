@@ -733,9 +733,6 @@ function drawPoster() {
         y + h * 0.68
     );
 
-
-    ctx.restore();
-
 }
 
 
@@ -791,9 +788,57 @@ function drawShelves() {
 }
 
 
+
 /* =========================================================
    13. GAMING DESK
 ========================================================= */
+
+function drawDesk() {
+
+    const x = WIDTH * 0.59;
+    const y = HEIGHT * 0.54;
+    const w = WIDTH * 0.30;
+
+    /* DESK TOP */
+
+    roundedRect(
+        x,
+        y,
+        w,
+        9,
+        3,
+        "#28243d",
+        "#82769f"
+    );
+
+    /* DESK BODY */
+
+    ctx.fillStyle = "#19182d";
+
+    ctx.fillRect(
+        x + w * 0.08,
+        y + 9,
+        w * 0.84,
+        HEIGHT * 0.13
+    );
+
+    /* DESK LEGS */
+
+    ctx.fillStyle = "#34304a";
+
+    ctx.fillRect(
+        x + w * 0.12,
+        y + 9,
+        5,
+        HEIGHT * 0.13
+    );
+
+    ctx.fillRect(
+        x + w * 0.84,
+        y + 9,
+        5,
+        HEIGHT * 0.13
+    );
 
     /* WIDE GAMING MONITOR */
 
@@ -841,7 +886,6 @@ function drawShelves() {
         3
     );
 
-
     /* KEYBOARD */
 
     roundedRect(
@@ -854,6 +898,7 @@ function drawShelves() {
     );
 
 }
+
 
 
 /* =========================================================
@@ -1430,6 +1475,10 @@ function drawCharacter() {
     // Head
    
        drawFace(s);
+
+      ctx.restore();
+
+}
 
 }
 
