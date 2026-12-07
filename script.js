@@ -795,82 +795,40 @@ function drawShelves() {
    13. GAMING DESK
 ========================================================= */
 
-function drawDesk() {
-
-    const x = WIDTH * 0.59;
-    const y = HEIGHT * 0.54;
-
-    const w = WIDTH * 0.30;
-
-
-    /* DESK TOP */
-
-    ctx.fillStyle = "#291f35";
-
-    ctx.fillRect(
-        x,
-        y,
-        w,
-        9
-    );
-
-
-    /* DESK LEGS */
-
-    ctx.fillStyle = "#493349";
-
-    ctx.fillRect(
-        x + w * 0.12,
-        y + 9,
-        6,
-        HEIGHT * 0.19
-    );
-
-    ctx.fillRect(
-        x + w * 0.84,
-        y + 9,
-        6,
-        HEIGHT * 0.19
-    );
-
-
-    /* MONITOR */
+    /* WIDE GAMING MONITOR */
 
     roundedRect(
-        x + w * 0.25,
-        y - HEIGHT * 0.15,
-        w * 0.49,
-        HEIGHT * 0.15,
+        x + w * 0.14,
+        y - HEIGHT * 0.13,
+        w * 0.72,
+        HEIGHT * 0.13,
         5,
         "#090f1e",
         "#8c84b75a"
     );
 
-
     roundedRect(
-        x + w * 0.28,
-        y - HEIGHT * 0.135,
-        w * 0.43,
-        HEIGHT * 0.12,
+        x + w * 0.17,
+        y - HEIGHT * 0.115,
+        w * 0.66,
+        HEIGHT * 0.10,
         3,
         "#263e63"
     );
 
-
     drawGlow(
-        x + w * 0.5,
-        y - HEIGHT * 0.08,
-        w * 0.25,
+        x + w * 0.50,
+        y - HEIGHT * 0.065,
+        w * 0.30,
         "#6dbdff38"
     );
-
 
     /* MONITOR STAND */
 
     ctx.fillStyle = "#72718d";
 
     ctx.fillRect(
-        x + w * 0.49,
+        x + w * 0.495,
         y - 5,
         3,
         8
@@ -879,7 +837,7 @@ function drawDesk() {
     ctx.fillRect(
         x + w * 0.40,
         y + 2,
-        w * 0.2,
+        w * 0.20,
         3
     );
 
@@ -1211,227 +1169,85 @@ function drawLimb(
 function drawFace(s) {
 
     const headRadius = s * 0.145;
-
     const headY = -s * 0.77;
-
 
     ctx.save();
 
-    ctx.translate(
-        0,
-        headY
-    );
-
+    ctx.translate(0, headY);
     ctx.rotate(player.headTilt);
 
-
-    /* FACE */
-
-    ctx.fillStyle = "#f7f5ff";
-
-    ctx.strokeStyle = "#c8c5e6";
-
-    ctx.lineWidth = 1.5;
+    // Clean white head
+    ctx.fillStyle = "#f5f5f5";
+    ctx.strokeStyle = "#f5f5f5";
+    ctx.lineWidth = 1;
 
     ctx.beginPath();
-
-    ctx.arc(
-        0,
-        0,
-        headRadius,
-        0,
-        Math.PI * 2
-    );
-
+    ctx.arc(0, 0, headRadius, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.stroke();
 
-
-    /* EYES */
-
+    // Cold, narrow eyes
     const eyeX = s * 0.052;
     const eyeY = -s * 0.005;
 
-    const blinking =
-        player.blink < 0.12;
+    ctx.fillStyle = "#111111";
 
+    if (player.blink >= 0.12) {
 
-    ctx.fillStyle = "#211f37";
-
-
-    if (!blinking) {
-
-        if (player.eyeExpression === "surprised") {
-
-            drawCircle(
-                -eyeX,
-                eyeY,
-                s * 0.025,
-                "#211f37"
-            );
-
-            drawCircle(
-                eyeX,
-                eyeY,
-                s * 0.025,
-                "#211f37"
-            );
-
-        } else {
-
-            ctx.beginPath();
-
-            ctx.ellipse(
-                -eyeX,
-                eyeY,
-                s * 0.019,
-                s * 0.028,
-                0,
-                0,
-                Math.PI * 2
-            );
-
-            ctx.ellipse(
-                eyeX,
-                eyeY,
-                s * 0.019,
-                s * 0.028,
-                0,
-                0,
-                Math.PI * 2
-            );
-
-            ctx.fill();
-
-        }
-
-    } else {
-
-        drawLine(
-            -eyeX - 4,
-            eyeY,
-            -eyeX + 4,
-            eyeY,
-            s * 0.013,
-            "#211f37"
-        );
-
-        drawLine(
-            eyeX - 4,
-            eyeY,
-            eyeX + 4,
-            eyeY,
-            s * 0.013,
-            "#211f37"
-        );
-
-    }
-
-
-    /* EYEBROWS */
-
-    const browWidth = s * 0.04;
-
-    let browTilt =
-        player.eyeExpression === "angry"
-            ? -0.10
-            : 0;
-
-
-    drawLine(
-        -eyeX - browWidth / 2,
-        eyeY - s * 0.05,
-        -eyeX + browWidth / 2,
-        eyeY - s * (0.05 + browTilt),
-        s * 0.012,
-        "#29233d"
-    );
-
-
-    drawLine(
-        eyeX - browWidth / 2,
-        eyeY - s * (0.05 + browTilt),
-        eyeX + browWidth / 2,
-        eyeY - s * 0.05,
-        s * 0.012,
-        "#29233d"
-    );
-
-
-    /* MOUTH */
-
-    ctx.strokeStyle = "#49334d";
-
-    ctx.lineWidth = s * 0.012;
-
-    ctx.beginPath();
-
-
-    if (player.mouthExpression === "surprised") {
+        ctx.beginPath();
 
         ctx.ellipse(
-            0,
-            s * 0.055,
-            s * 0.018,
-            s * 0.028,
-            0,
-            0,
-            Math.PI * 2
+            -eyeX, eyeY,
+            s * 0.019, s * 0.012,
+            -0.12, 0, Math.PI * 2
         );
 
-    } else if (player.mouthExpression === "neutral") {
-
-        ctx.moveTo(
-            -s * 0.035,
-            s * 0.05
+        ctx.ellipse(
+            eyeX, eyeY,
+            s * 0.019, s * 0.012,
+            0.12, 0, Math.PI * 2
         );
 
-        ctx.lineTo(
-            s * 0.035,
-            s * 0.05
-        );
+        ctx.fill();
 
     } else {
 
-        ctx.arc(
-            0,
-            s * 0.025,
-            s * 0.042,
-            0.15,
-            Math.PI - 0.15
+        drawLine(
+            -eyeX - s * 0.018, eyeY,
+            -eyeX + s * 0.018, eyeY,
+            s * 0.012, "#111111"
+        );
+
+        drawLine(
+            eyeX - s * 0.018, eyeY,
+            eyeX + s * 0.018, eyeY,
+            s * 0.012, "#111111"
         );
 
     }
 
-    ctx.stroke();
-
-
-    /* CHEEKS */
-
-    ctx.globalAlpha = 0.45;
-
-    drawCircle(
-        -s * 0.095,
-        s * 0.02,
-        s * 0.012,
-        "#f2a5bd"
+    // Sharp inward-angled eyebrows
+    drawLine(
+        -eyeX - s * 0.027, -s * 0.052,
+        -eyeX + s * 0.018, -s * 0.063,
+        s * 0.013, "#111111"
     );
 
-    drawCircle(
-        s * 0.095,
-        s * 0.02,
-        s * 0.012,
-        "#f2a5bd"
+    drawLine(
+        eyeX - s * 0.018, -s * 0.063,
+        eyeX + s * 0.027, -s * 0.052,
+        s * 0.013, "#111111"
     );
 
-    ctx.globalAlpha = 1;
-
+    // Straight, emotionless mouth
+    drawLine(
+        -s * 0.027, s * 0.052,
+        s * 0.027, s * 0.052,
+        s * 0.010, "#222222"
+    );
 
     ctx.restore();
-
 }
-
 
 /* =========================================================
    20. CHARACTER BODY
@@ -1440,280 +1256,182 @@ function drawFace(s) {
 function drawCharacter() {
 
     if (state.defeated) {
-
         drawFaintedCharacter();
-
         return;
-
     }
 
+    const s = Math.min(WIDTH, HEIGHT) * 0.31;
 
-    const s = Math.min(
-        WIDTH,
-        HEIGHT
-    ) * 0.31;
+    const ground = HEIGHT * player.ground;
+    const x = WIDTH * player.x;
+    const y = ground - player.jump;
 
+    const bodyColor = "#f5f5f5";
 
-    const ground =
-        HEIGHT * player.ground;
-
-
-    const x =
-        WIDTH * player.x;
-
-
-    const y =
-        ground -
-        player.jump;
-
-
-    const idleBreath =
+    const breathing =
         Math.sin(gameTime * 2.2) * 0.008;
 
-
-    const movement =
-        player.reaction === "none"
-            ? 0
-            : player.recoil;
-
-
-    const lean =
-        player.lean;
-
-
-    const bodyColor = "#f6f4ff";
-
-    const darkColor = "#24213a";
-
-
-    /* SHADOW */
-
+    // Shadow
     ctx.save();
 
     const shadowSize =
         1 - clamp(player.jump / (s * 0.8), 0, 0.7);
 
     ctx.globalAlpha = 0.30 * shadowSize;
-
     ctx.fillStyle = "#050611";
 
     ctx.beginPath();
 
     ctx.ellipse(
-        x,
-        ground + 4,
+        x, ground + 4,
         s * 0.35 * shadowSize,
         s * 0.06,
-        0,
-        0,
-        Math.PI * 2
+        0, 0, Math.PI * 2
     );
 
     ctx.fill();
-
     ctx.restore();
 
-
-    /* BODY TRANSFORM */
-
+    // Character transformation
     ctx.save();
 
-    ctx.translate(
-        x,
-        y
-    );
+    ctx.translate(x, y);
+    ctx.rotate(player.rotation);
 
+    const lean = player.lean;
+    const duck = player.duck;
+    const twist = player.twist;
 
-    ctx.rotate(
-        player.rotation
-    );
+    // Upper and lower body positions
+    const shoulderY = -s * (0.53 - duck * 0.16);
+    const hipY = -s * (0.18 - duck * 0.06);
 
-
-    const shoulderY =
-        -s * (0.53 - player.duck * 0.16);
-
-
-    const hipY =
-        -s * (0.18 - player.duck * 0.06);
-
-
-    const torsoLean =
-        lean + idleBreath;
-
-
-    /* BODY JOINTS */
+    const shoulderX = -s * lean * 0.18;
+    const hipX = -s * lean * 0.06;
 
     const shoulderL = point(
-        -s * 0.105,
+        shoulderX - s * 0.105 - twist * s * 0.04,
         shoulderY
     );
 
     const shoulderR = point(
-        s * 0.105,
+        shoulderX + s * 0.105 + twist * s * 0.04,
         shoulderY
     );
 
-
     const hipL = point(
-        -s * 0.075,
+        hipX - s * 0.075,
         hipY
     );
 
     const hipR = point(
-        s * 0.075,
+        hipX + s * 0.075,
         hipY
     );
 
-
-    /* ARM ANIMATION */
-
-    const armSwing =
-        player.leftArm;
-
-
+    // Arms: independent shoulder, elbow and wrist movement
     const elbowL = point(
-        -s * (0.22 + armSwing * 0.13),
-        -s * 0.37
+        shoulderL.x - s * (0.12 + player.leftArm * 0.10),
+        shoulderY + s * (0.16 - Math.abs(player.leftArm) * 0.04)
     );
 
     const elbowR = point(
-        s * (0.22 + player.rightArm * 0.13),
-        -s * 0.37
+        shoulderR.x + s * (0.12 + player.rightArm * 0.10),
+        shoulderY + s * (0.16 - Math.abs(player.rightArm) * 0.04)
     );
 
-
     const handL = point(
-        elbowL.x - s * 0.12,
-        elbowL.y + s * 0.16
+        elbowL.x - s * (0.09 + player.leftArm * 0.06),
+        elbowL.y + s * (0.12 + player.leftArm * 0.04)
     );
 
     const handR = point(
-        elbowR.x + s * 0.12,
-        elbowR.y + s * 0.16
+        elbowR.x + s * (0.09 + player.rightArm * 0.06),
+        elbowR.y + s * (0.12 + player.rightArm * 0.04)
     );
 
-
-    /* LEG ANIMATION */
-
+    // Legs: independent knee and ankle movement
     const kneeL = point(
-        -s * (0.13 + player.leftLeg * 0.10),
-        -s * 0.04
+        hipL.x - s * (0.045 + player.leftLeg * 0.10),
+        -s * (0.04 + Math.abs(player.leftLeg) * 0.045)
     );
 
     const kneeR = point(
-        s * (0.13 + player.rightLeg * 0.10),
-        -s * 0.04
+        hipR.x + s * (0.045 + player.rightLeg * 0.10),
+        -s * (0.04 + Math.abs(player.rightLeg) * 0.045)
     );
 
-
     const footL = point(
-        kneeL.x - s * 0.04,
+        kneeL.x - s * (0.04 + player.leftLeg * 0.06),
         s * 0.035
     );
 
     const footR = point(
-        kneeR.x + s * 0.04,
+        kneeR.x + s * (0.04 + player.rightLeg * 0.06),
         s * 0.035
     );
 
-
-    /* BACK ARM */
-
+    // Both arms: same white colour
     drawLimb(
-        shoulderL,
-        elbowL,
-        handL,
-        s * 0.043,
-        darkColor
+        shoulderL, elbowL, handL,
+        s * 0.043, bodyColor
     );
 
-
-    /* BACK LEG */
-
     drawLimb(
-        hipL,
-        kneeL,
-        footL,
-        s * 0.055,
-        darkColor
+        shoulderR, elbowR, handR,
+        s * 0.047, bodyColor
     );
 
+    // Both legs: same white colour
+    drawLimb(
+        hipL, kneeL, footL,
+        s * 0.055, bodyColor
+    );
 
-    /* TORSO */
+    drawLimb(
+        hipR, kneeR, footR,
+        s * 0.057, bodyColor
+    );
 
-    ctx.strokeStyle = darkColor;
-
+    // Flexible torso
+    ctx.strokeStyle = bodyColor;
     ctx.lineWidth = s * 0.075;
-
     ctx.lineCap = "round";
 
     ctx.beginPath();
 
     ctx.moveTo(
-        0,
+        shoulderX,
         shoulderY
     );
 
     ctx.quadraticCurveTo(
-        -s * torsoLean * 0.20,
-        -s * 0.36,
-        0,
+        shoulderX + lean * s * 0.24,
+        -s * (0.36 - duck * 0.08) + breathing * s,
+        hipX,
         hipY
     );
 
     ctx.stroke();
 
-
-    /* FRONT ARM */
-
-    drawLimb(
-        shoulderR,
-        elbowR,
-        handR,
-        s * 0.047,
-        bodyColor
-    );
-
-
-    /* FRONT LEG */
-
-    drawLimb(
-        hipR,
-        kneeR,
-        footR,
-        s * 0.057,
-        bodyColor
-    );
-
-
-    /* HANDS AND FINGERS */
-
-    drawHands(
-        handL,
-        handR,
-        s
-    );
-
-
-    /* NECK */
-
+    // Neck
     drawLine(
-        0,
+        shoulderX,
         shoulderY,
-        0,
+        shoulderX - twist * s * 0.025,
         -s * 0.65,
         s * 0.055,
-        darkColor
+        bodyColor
     );
 
+    // Hands and fingers
+    drawHands(handL, handR, s);
 
-    /* HEAD */
-
-    drawFace(s);
-
+    // Head
+   
+       drawFace(s);
 
     ctx.restore();
-
 }
 
 
@@ -1914,6 +1632,8 @@ function dodge(type, direction = 1) {
         /* TWIST */
 
         case "twist":
+          
+          player.twist = direction * 0.8;
 
             player.rotation =
                 direction * 0.40;
@@ -2192,6 +1912,8 @@ function updateCharacter(dt) {
     if (progress >= 1) {
 
         resetReaction();
+       
+       player.twist = 0;
 
         return;
 
@@ -2431,22 +2153,16 @@ const OBJECTS = {
         name: "Camera",
         size: 28
     },
-
-    axe: {
-        emoji: "🪓",
-        name: "Axe",
-        size: 30
-    },
-
     notebook: {
         emoji: "📓",
         name: "Notebook",
         size: 27
+
     },
 
-    drum: {
-        emoji: "🥁",
-        name: "Drum",
+    axe: {
+        emoji: "🪓",
+        name: "Axe",
         size: 30
     },
 
@@ -2455,12 +2171,18 @@ const OBJECTS = {
         name: "Yoyo",
         size: 27
     },
+    drum: {
+        emoji: "🥁",
+        name: "Drum",
+        size: 30
+    },
 
     tomato: {
         emoji: "🍅",
         name: "Tomato",
         size: 28
     },
+
 
     candy: {
         emoji: "🍬",
