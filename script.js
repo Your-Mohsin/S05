@@ -223,6 +223,12 @@ const player = {
     duck: 0,
 
     twist: 0,
+   
+   waistShift: 0,
+   
+   hipTilt: 0,
+
+   spineBend: 0,
 
     recoil: 0,
 
@@ -1298,6 +1304,7 @@ function drawFace(s) {
    20. CHARACTER BODY
 ========================================================= */
 
+
 function drawCharacter() {
 
     if (state.defeated) {
@@ -1306,7 +1313,6 @@ function drawCharacter() {
     }
 
     const s = Math.min(WIDTH, HEIGHT) * 0.31;
-
     const ground = HEIGHT * player.ground;
     const x = WIDTH * player.x;
     const y = ground - player.jump;
@@ -1316,7 +1322,7 @@ function drawCharacter() {
     const breathing =
         Math.sin(gameTime * 2.2) * 0.008;
 
-    // Shadow
+    // Ground shadow
     ctx.save();
 
     const shadowSize =
@@ -1326,18 +1332,17 @@ function drawCharacter() {
     ctx.fillStyle = "#050611";
 
     ctx.beginPath();
-
     ctx.ellipse(
         x, ground + 4,
         s * 0.35 * shadowSize,
         s * 0.06,
         0, 0, Math.PI * 2
     );
-
     ctx.fill();
+
     ctx.restore();
 
-    // Character transformation
+    // Main character transform
     ctx.save();
 
     ctx.translate(x, y);
@@ -1347,12 +1352,27 @@ function drawCharacter() {
     const duck = player.duck;
     const twist = player.twist;
 
-    // Upper and lower body positions
-    const shoulderY = -s * (0.53 - duck * 0.16);
-    const hipY = -s * (0.18 - duck * 0.06);
+    const waistShift = player.waistShift || 0;
+    const hipTilt = player.hipTilt || 0;
+    const spineBend = player.spineBend || 0;
 
-    const shoulderX = -s * lean * 0.18;
-    const hipX = -s * lean * 0.06;
+    // Shoulder movement
+    const shoulderY =
+        -s * (0.53 - duck * 0.16) +
+        spineBend * s * 0.07;
+
+    const shoulderX =
+        -s * lean * 0.18 +
+        spineBend * s * 0.13;
+
+    // Independent hip movement
+    const hipY =
+        -s * (0.18 - duck * 0.06) +
+        hipTilt * s * 0.025;
+
+    const hipX =
+        s * waistShift -
+        s * lean * 0.06;
 
     const shoulderL = point(
         shoulderX - s * 0.105 - twist * s * 0.04,
@@ -1374,7 +1394,7 @@ function drawCharacter() {
         hipY
     );
 
-    // Arms: independent shoulder, elbow and wrist movement
+    // Arms with independent elbows
     const elbowL = point(
         shoulderL.x - s * (0.12 + player.leftArm * 0.10),
         shoulderY + s * (0.16 - Math.abs(player.leftArm) * 0.04)
@@ -1395,28 +1415,31 @@ function drawCharacter() {
         elbowR.y + s * (0.12 + player.rightArm * 0.04)
     );
 
-    // Legs: independent knee and ankle movement
+    // Independent leg lifting
+    const liftL = clamp(player.leftLeg, 0, 1);
+    const liftR = clamp(player.rightLeg, 0, 1);
+
     const kneeL = point(
-        hipL.x - s * (0.045 + player.leftLeg * 0.10),
-        -s * (0.04 + Math.abs(player.leftLeg) * 0.045)
+        hipL.x - s * (0.045 + liftL * 0.07),
+        -s * 0.04 - s * liftL * 0.15
     );
 
     const kneeR = point(
-        hipR.x + s * (0.045 + player.rightLeg * 0.10),
-        -s * (0.04 + Math.abs(player.rightLeg) * 0.045)
+        hipR.x + s * (0.045 + liftR * 0.07),
+        -s * 0.04 - s * liftR * 0.15
     );
 
     const footL = point(
-        kneeL.x - s * (0.04 + player.leftLeg * 0.06),
-        s * 0.035
+        kneeL.x - s * 0.04 + liftL * s * 0.12,
+        s * 0.035 - s * liftL * 0.30
     );
 
     const footR = point(
-        kneeR.x + s * (0.04 + player.rightLeg * 0.06),
-        s * 0.035
+        kneeR.x + s * 0.04 - liftR * s * 0.12,
+        s * 0.035 - s * liftR * 0.30
     );
 
-    // Both arms: same white colour
+    // Arms
     drawLimb(
         shoulderL, elbowL, handL,
         s * 0.043, bodyColor
@@ -1427,7 +1450,7 @@ function drawCharacter() {
         s * 0.047, bodyColor
     );
 
-    // Both legs: same white colour
+    // Legs
     drawLimb(
         hipL, kneeL, footL,
         s * 0.055, bodyColor
@@ -1438,7 +1461,7 @@ function drawCharacter() {
         s * 0.057, bodyColor
     );
 
-    // Flexible torso
+    // Flexible curved spine
     ctx.strokeStyle = bodyColor;
     ctx.lineWidth = s * 0.075;
     ctx.lineCap = "round";
@@ -1451,7 +1474,7 @@ function drawCharacter() {
     );
 
     ctx.quadraticCurveTo(
-        shoulderX + lean * s * 0.24,
+        shoulderX + spineBend * s * 0.25 + lean * s * 0.20,
         -s * (0.36 - duck * 0.08) + breathing * s,
         hipX,
         hipY
@@ -1469,16 +1492,15 @@ function drawCharacter() {
         bodyColor
     );
 
-    // Hands and fingers
+    // Hands
     drawHands(handL, handR, s);
 
     // Head
-   
-       drawFace(s);
+    drawFace(s);
 
-      ctx.restore();
-
+    ctx.restore();
 }
+
 
 /* =========================================================
    21. HAND DETAILS
@@ -1532,289 +1554,200 @@ function drawHands(
    22. DODGE ANIMATION SYSTEM
 ========================================================= */
 
+
 function dodge(type, direction = 1) {
 
     if (state.defeated) return;
 
-
     player.reaction = type;
-
     player.reactionTime = 0;
-
-    player.reactionDuration =
-        CONFIG.dodgeDuration;
-
+    player.reactionDuration = CONFIG.dodgeDuration;
 
     player.dodgeCount++;
 
-
     player.rotation = 0;
-
     player.lean = 0;
-
     player.duck = 0;
-
     player.twist = 0;
-
     player.jump = 0;
-
     player.flip = 0;
 
+    player.waistShift = 0;
+    player.hipTilt = 0;
+    player.spineBend = 0;
+
+    player.leftArm = 0;
+    player.rightArm = 0;
+    player.leftLeg = 0;
+    player.rightLeg = 0;
 
     switch (type) {
 
-
-        /* SIDE LEAN */
-
         case "side":
 
-            player.lean =
-                direction * 0.65;
+            player.waistShift = direction * 0.65;
+            player.lean = -direction * 0.55;
+            player.hipTilt = direction * 0.8;
+            player.spineBend = -direction * 0.65;
 
-            player.headTilt =
-                direction * 0.16;
+            player.leftArm = -direction * 0.65;
+            player.rightArm = direction * 0.45;
 
-            player.leftArm =
-                direction * 0.55;
-
-            player.rightArm =
-                -direction * 0.30;
-
-            player.eyeExpression = "surprised";
-
-            player.mouthExpression = "smile";
-
-            say(randomChoice([
-                "Too slow.",
-                "Missed me!",
-                "Nice try.",
-                "Seriously?"
-            ]));
+            player.headTilt = -direction * 0.14;
 
             break;
 
+        case "leg-left":
 
-        /* BACKWARD BEND */
+            player.waistShift = direction * 0.25;
+            player.hipTilt = 0.5;
+            player.leftLeg = 0.95;
+
+            player.rightArm = -0.65;
+            player.leftArm = 0.35;
+
+            break;
+
+        case "leg-right":
+
+            player.waistShift = -direction * 0.25;
+            player.hipTilt = -0.5;
+            player.rightLeg = 0.95;
+
+            player.leftArm = -0.65;
+            player.rightArm = 0.35;
+
+            break;
 
         case "backbend":
 
-            player.lean =
-                -direction * 0.85;
-
-            player.headTilt =
-                -direction * 0.12;
+            player.spineBend = -direction * 1.2;
+            player.lean = -direction * 0.7;
+            player.hipTilt = direction * 0.7;
 
             player.leftArm = -0.8;
-
             player.rightArm = 0.8;
 
-            player.eyeExpression = "surprised";
-
-            say("Was that supposed to hit me?");
-
             break;
-
-
-        /* FORWARD BEND */
 
         case "forward":
 
-            player.lean =
-                direction * 0.55;
-
-            player.duck = 0.22;
+            player.spineBend = direction * 0.9;
+            player.lean = direction * 0.55;
+            player.duck = 0.25;
 
             player.leftArm = 0.7;
-
             player.rightArm = -0.5;
 
-            player.mouthExpression = "smile";
-
-            say("Wrong direction.");
-
             break;
-
-
-        /* DUCK */
 
         case "duck":
 
             player.duck = 0.75;
-
-            player.lean = 0.08;
+            player.waistShift = direction * 0.18;
+            player.spineBend = 0.45;
 
             player.leftArm = -0.4;
-
             player.rightArm = 0.4;
 
-            player.eyeExpression = "normal";
-
-            say("Understood. Dodged.");
-
             break;
-
-
-        /* JUMP */
 
         case "jump":
 
-            player.jump =
-                Math.min(WIDTH, HEIGHT) * 0.23;
+            player.jump = Math.min(WIDTH, HEIGHT) * 0.23;
 
-            player.leftLeg = -0.8;
-
-            player.rightLeg = 0.8;
+            player.leftLeg = 0.65;
+            player.rightLeg = 0.95;
 
             player.leftArm = -0.8;
-
             player.rightArm = 0.8;
 
-            say("Too low!");
+            player.hipTilt = 0.5;
 
             break;
-
-
-        /* TWIST */
 
         case "twist":
-          
-          player.twist = direction * 0.8;
 
-            player.rotation =
-                direction * 0.40;
-
-            player.lean =
-                direction * 0.35;
+            player.twist = direction * 0.9;
+            player.rotation = direction * 0.22;
+            player.waistShift = -direction * 0.35;
+            player.spineBend = direction * 0.7;
 
             player.leftArm = -0.8;
-
             player.rightArm = 0.8;
 
-            say("Excuse me.");
-
             break;
-
-
-        /* PARKOUR FLIP */
 
         case "flip":
 
             player.flip = 1;
-
-            player.leftArm = -1;
-
-            player.rightArm = 1;
+            player.rotation = direction * 0.4;
+            player.jump = Math.min(WIDTH, HEIGHT) * 0.20;
 
             player.leftLeg = 0.8;
+            player.rightLeg = 0.8;
 
-            player.rightLeg = -0.8;
-
-            say("Clean.");
+            player.leftArm = -1;
+            player.rightArm = 1;
 
             break;
-
     }
 
-
-    moodLabel.textContent =
-        "DODGING";
-
+    moodLabel.textContent = "DODGING";
 
     updateCharacterExpression();
-
 }
+
 
 
 /* =========================================================
    23. REACTION CHOICE
 ========================================================= */
 
+
 function chooseDodge(projectile) {
 
-    const centerX =
-        WIDTH * player.x;
+    const dx = projectile.vx;
+    const dy = projectile.vy;
 
-    const centerY =
-        HEIGHT * player.ground -
-        Math.min(WIDTH, HEIGHT) * 0.35;
+    const horizontal = Math.abs(dx);
+    const vertical = Math.abs(dy);
 
+    const direction = dx >= 0 ? -1 : 1;
 
-    const dx =
-        projectile.vx;
-
-    const dy =
-        projectile.vy;
-
-
-    const horizontal =
-        Math.abs(dx);
-
-    const vertical =
-        Math.abs(dy);
-
-
-    const direction =
-        dx >= 0 ? -1 : 1;
-
+    const roll = Math.random();
 
     if (vertical > horizontal * 1.35) {
 
-        if (Math.random() < 0.55) {
-
+        if (roll < 0.35) {
             dodge("duck", direction);
-
-        } else {
-
+        } else if (roll < 0.70) {
             dodge("jump", direction);
-
+        } else {
+            dodge("side", direction);
         }
 
         return;
-
     }
 
-
-    if (horizontal > vertical * 1.3) {
-
-        const options = [
-            "side",
-            "twist",
-            "backbend"
-        ];
-
-        dodge(
-            randomChoice(options),
-            direction
-        );
-
-        return;
-
-    }
-
-
-    const options = [
+    const choices = [
         "side",
-        "forward",
-        "backbend",
+        "side",
+        "leg-left",
+        "leg-right",
         "twist",
+        "backbend",
+        "forward",
         "duck"
     ];
 
-
-    if (Math.random() < 0.09) {
-
+    if (roll < 0.07) {
         dodge("flip", direction);
-
     } else {
-
-        dodge(
-            randomChoice(options),
-            direction
-        );
-
+        dodge(randomChoice(choices), direction);
     }
-
 }
+
 
 
 /* =========================================================
@@ -1824,226 +1757,121 @@ function chooseDodge(projectile) {
 function updateCharacter(dt) {
 
     player.blink += dt;
-
     player.breathing += dt;
-
     player.idleTimer += dt;
-
     player.expressionTimer += dt;
 
-
     if (player.blink > random(3.0, 4.8)) {
-
         player.blink = 0;
-
     }
-
 
     if (state.defeated) {
-
         player.faintTime += dt;
 
-        player.faintRotation =
-            lerp(
-                player.faintRotation,
-                Math.PI / 2,
-                dt * 3
-            );
+        player.faintRotation = lerp(
+            player.faintRotation,
+            Math.PI / 2,
+            dt * 3
+        );
 
         return;
-
     }
-
 
     if (player.reaction === "none") {
 
-        const breathing =
-            Math.sin(gameTime * 2.2);
+        const breathing = Math.sin(gameTime * 2.2);
 
+        player.lean = lerp(
+            player.lean,
+            breathing * 0.025,
+            dt * 3
+        );
 
-        player.lean =
-            lerp(
-                player.lean,
-                breathing * 0.025,
-                dt * 3
-            );
+        player.waistShift = lerp(
+            player.waistShift,
+            Math.sin(gameTime * 1.3) * 0.025,
+            dt * 3
+        );
 
+        player.spineBend = lerp(
+            player.spineBend,
+            Math.sin(gameTime * 1.7) * 0.025,
+            dt * 3
+        );
 
-        player.leftArm =
-            lerp(
-                player.leftArm,
-                Math.sin(gameTime * 1.7) * 0.035,
-                dt * 3
-            );
+        player.hipTilt = lerp(
+            player.hipTilt,
+            0,
+            dt * 3
+        );
 
+        player.leftArm = lerp(
+            player.leftArm,
+            Math.sin(gameTime * 1.7) * 0.035,
+            dt * 3
+        );
 
-        player.rightArm =
-            lerp(
-                player.rightArm,
-                -Math.sin(gameTime * 1.7) * 0.035,
-                dt * 3
-            );
+        player.rightArm = lerp(
+            player.rightArm,
+            -Math.sin(gameTime * 1.7) * 0.035,
+            dt * 3
+        );
 
+        player.leftLeg = lerp(player.leftLeg, 0, dt * 3);
+        player.rightLeg = lerp(player.rightLeg, 0, dt * 3);
 
-        player.leftLeg =
-            lerp(
-                player.leftLeg,
-                0,
-                dt * 3
-            );
+        player.rotation = lerp(player.rotation, 0, dt * 3);
+        player.twist = lerp(player.twist, 0, dt * 3);
+        player.duck = lerp(player.duck, 0, dt * 3);
+        player.jump = lerp(player.jump, 0, dt * 4);
 
-
-        player.rightLeg =
-            lerp(
-                player.rightLeg,
-                0,
-                dt * 3
-            );
-
-
-        player.rotation =
-            lerp(
-                player.rotation,
-                0,
-                dt * 3
-            );
-
-
-        player.duck =
-            lerp(
-                player.duck,
-                0,
-                dt * 3
-            );
-
-
-        player.jump =
-            lerp(
-                player.jump,
-                0,
-                dt * 4
-            );
-
-
-        player.headTilt =
-            lerp(
-                player.headTilt,
-                Math.sin(gameTime) * 0.025,
-                dt * 2
-            );
-
+        player.headTilt = lerp(
+            player.headTilt,
+            Math.sin(gameTime) * 0.025,
+            dt * 2
+        );
 
         if (player.idleTimer > 8) {
-
             performIdleAction();
-
             player.idleTimer = 0;
-
         }
 
         return;
-
     }
-
 
     player.reactionTime += dt;
 
-
     const progress =
-        player.reactionTime /
-        player.reactionDuration;
-
+        player.reactionTime / player.reactionDuration;
 
     if (progress >= 1) {
-
         resetReaction();
-       
-       player.twist = 0;
-
         return;
-
     }
 
+    // Smooth recovery with natural follow-through
+    if (progress > 0.40) {
 
-    const returnAmount =
-        easeInOut(progress);
+        const recovery = dt * 4.5;
 
+        player.lean = lerp(player.lean, 0, recovery);
+        player.waistShift = lerp(player.waistShift, 0, recovery);
+        player.hipTilt = lerp(player.hipTilt, 0, recovery);
+        player.spineBend = lerp(player.spineBend, 0, recovery);
 
-    if (progress > 0.45) {
+        player.rotation = lerp(player.rotation, 0, recovery);
+        player.twist = lerp(player.twist, 0, recovery);
+        player.duck = lerp(player.duck, 0, recovery);
+        player.jump = lerp(player.jump, 0, recovery);
 
-        player.lean =
-            lerp(
-                player.lean,
-                0,
-                dt * 5
-            );
+        player.leftArm = lerp(player.leftArm, 0, recovery);
+        player.rightArm = lerp(player.rightArm, 0, recovery);
 
+        player.leftLeg = lerp(player.leftLeg, 0, recovery);
+        player.rightLeg = lerp(player.rightLeg, 0, recovery);
 
-        player.rotation =
-            lerp(
-                player.rotation,
-                0,
-                dt * 5
-            );
-
-
-        player.duck =
-            lerp(
-                player.duck,
-                0,
-                dt * 5
-            );
-
-
-        player.jump =
-            lerp(
-                player.jump,
-                0,
-                dt * 4
-            );
-
-
-        player.leftArm =
-            lerp(
-                player.leftArm,
-                0,
-                dt * 4
-            );
-
-
-        player.rightArm =
-            lerp(
-                player.rightArm,
-                0,
-                dt * 4
-            );
-
-
-        player.leftLeg =
-            lerp(
-                player.leftLeg,
-                0,
-                dt * 4
-            );
-
-
-        player.rightLeg =
-            lerp(
-                player.rightLeg,
-                0,
-                dt * 4
-            );
-
-
-        player.headTilt =
-            lerp(
-                player.headTilt,
-                0,
-                dt * 4
-            );
-
+        player.headTilt = lerp(player.headTilt, 0, recovery);
     }
-
 }
 
 
@@ -2054,35 +1882,30 @@ function updateCharacter(dt) {
 function resetReaction() {
 
     player.reaction = "none";
-
     player.reactionTime = 0;
 
     player.rotation = 0;
-
     player.lean = 0;
-
     player.duck = 0;
-
+    player.twist = 0;
     player.jump = 0;
-
     player.flip = 0;
+
+    player.waistShift = 0;
+    player.hipTilt = 0;
+    player.spineBend = 0;
 
     player.headTilt = 0;
 
     player.leftArm = 0;
-
     player.rightArm = 0;
-
     player.leftLeg = 0;
-
     player.rightLeg = 0;
 
     player.eyeExpression = "normal";
-
     player.mouthExpression = "smile";
 
     moodLabel.textContent = "UNBOTHERED";
-
 }
 
 
@@ -2198,20 +2021,19 @@ const OBJECTS = {
         name: "Camera",
         size: 28
     },
+   
     notebook: {
         emoji: "📓",
         name: "Notebook",
         size: 27
 
     },
-
-    axe: {
+   axe: {
         emoji: "🪓",
         name: "Axe",
         size: 30
     },
-
-    yoyo: {
+   yoyo: {
         emoji: "🪀",
         name: "Yoyo",
         size: 27
@@ -2227,9 +2049,7 @@ const OBJECTS = {
         name: "Tomato",
         size: 28
     },
-
-
-    candy: {
+   candy: {
         emoji: "🍬",
         name: "Candy",
         size: 28
@@ -2275,6 +2095,14 @@ function createProjectile(
 
 
     const projectile = {
+
+       dirX: dx / length,
+       
+       dirY: dy / length,
+       
+       speed: speed,
+       
+       baseSpeed: speed,
 
         kind,
 
@@ -2335,212 +2163,63 @@ function createProjectile(
 }
 
 
+
 /* =========================================================
-   31. DRAG AND THROW
+   31-32. CLICK / TAP TO THROW
 ========================================================= */
 
-let activeDrag = null;
+let nextThrowSide = 1;
 
-
-function getCanvasPosition(event) {
-
-    const rect =
-        canvas.getBoundingClientRect();
-
-
-    return {
-
-        x: event.clientX - rect.left,
-
-        y: event.clientY - rect.top
-
-    };
-
-}
-
-
-function beginDrag(event, button) {
+function launchInventoryItem(kind) {
 
     if (state.defeated) return;
 
+    if (!OBJECTS[kind]) return;
 
-    event.preventDefault();
-
-
-    activeDrag = {
-
-        item: button.dataset.item,
-
-        pointerId: event.pointerId,
-
-        x: event.clientX,
-
-        y: event.clientY,
-
-        moved: false
-
-    };
-
-
-    button.classList.add("dragging");
-
-
-    try {
-
-        button.setPointerCapture(
-            event.pointerId
-        );
-
-    } catch (error) {
-
-        // Pointer capture may not be available
-        // on every browser implementation.
-
-    }
-
-}
-
-
-function moveDrag(event, button) {
-
-    if (!activeDrag) return;
-
-
-    if (
-        activeDrag.pointerId !==
-        event.pointerId
-    ) return;
-
-
-    const dx =
-        event.clientX - activeDrag.x;
-
-    const dy =
-        event.clientY - activeDrag.y;
-
-
-    if (Math.hypot(dx, dy) > 10) {
-
-        activeDrag.moved = true;
-
-    }
-
-}
-
-
-function finishDrag(event, button) {
-
-    if (!activeDrag) return;
-
-
-    if (
-        activeDrag.pointerId !==
-        event.pointerId
-    ) return;
-
-
-    const drag = activeDrag;
-
-    activeDrag = null;
-
-    button.classList.remove("dragging");
-
-
-    const rect =
-        canvas.getBoundingClientRect();
-
-
-    const insideArena =
-
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom;
-
-
-    if (!drag.moved) {
-
-        say(
-            OBJECTS[drag.item].name +
-            " selected."
-        );
-
-        return;
-
-    }
-
-
-    if (!insideArena) {
-
-        return;
-
-    }
-
-
-    const position =
-        getCanvasPosition(event);
-
-
-    const targetX =
-        WIDTH * player.x;
+    const targetX = WIDTH * player.x;
 
     const targetY =
         HEIGHT * player.ground -
         Math.min(WIDTH, HEIGHT) * 0.36;
 
+    const startX =
+        nextThrowSide === 1
+            ? WIDTH + 35
+            : -35;
+
+    const startY =
+        targetY + random(-HEIGHT * 0.12, HEIGHT * 0.12);
+
+    nextThrowSide *= -1;
 
     createProjectile(
-        drag.item,
-        position.x,
-        position.y,
+        kind,
+        startX,
+        startY,
         targetX,
         targetY
     );
-
 }
 
 
-/* =========================================================
-   32. INVENTORY EVENT LISTENERS
-========================================================= */
-
 document.querySelectorAll(".inventory-item").forEach(button => {
 
-    button.addEventListener(
-        "pointerdown",
-        event => beginDrag(event, button)
-    );
+    button.addEventListener("click", () => {
 
+        const kind = button.dataset.item;
 
-    button.addEventListener(
-        "pointermove",
-        event => moveDrag(event, button)
-    );
+        launchInventoryItem(kind);
 
-
-    button.addEventListener(
-        "pointerup",
-        event => finishDrag(event, button)
-    );
-
-
-    button.addEventListener(
-        "pointercancel",
-        () => {
-
-            activeDrag = null;
-
-            button.classList.remove("dragging");
-
-        }
-    );
+    });
 
 });
+
 
 
 /* =========================================================
    33. PROJECTILE TRAJECTORY
 ========================================================= */
+
 
 function updateProjectiles(dt) {
 
@@ -2552,67 +2231,78 @@ function updateProjectiles(dt) {
 
         const p = state.objects[i];
 
-
         p.trail.push({
-
             x: p.x,
-
             y: p.y
-
         });
 
-
-        if (p.trail.length > 5) {
-
+        if (p.trail.length > 6) {
             p.trail.shift();
-
         }
 
-
-        p.x += p.vx * dt;
-
-        p.y += p.vy * dt;
-
-
-        p.rotation +=
-            p.rotationSpeed * dt;
-
-
-        p.life -= dt;
-
-
-        const playerX =
-            WIDTH * player.x;
+        const playerX = WIDTH * player.x;
 
         const playerY =
             HEIGHT * player.ground -
             Math.min(WIDTH, HEIGHT) * 0.36;
 
+        const distanceToPlayer = Math.hypot(
+            p.x - playerX,
+            p.y - playerY
+        );
 
-        const distanceToPlayer =
-            Math.hypot(
-                p.x - playerX,
-                p.y - playerY
-            );
+        // Slow down near the character,
+        // then regain speed after passing him.
+        const slowdownDistance =
+            Math.min(WIDTH, HEIGHT) * 0.48;
 
+        const speedFactor = clamp(
+            distanceToPlayer / slowdownDistance,
+            0.32,
+            1
+        );
 
+        p.speed = p.baseSpeed * speedFactor;
+
+        p.vx = p.dirX * p.speed;
+        p.vy = p.dirY * p.speed;
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        p.rotation += p.rotationSpeed * dt;
+        p.life -= dt;
+
+        const newDistance = Math.hypot(
+            p.x - playerX,
+            p.y - playerY
+        );
+
+        // Dodge before the object reaches him.
         if (
             !p.dodged &&
-            distanceToPlayer < Math.min(WIDTH, HEIGHT) * 0.31
+            newDistance < Math.min(WIDTH, HEIGHT) * 0.31
         ) {
 
             handleProjectileNearPlayer(p);
 
         }
 
+        // Detect when the object has passed the player.
+        const passedDistance =
+            (p.x - p.targetX) * p.dirX +
+            (p.y - p.targetY) * p.dirY;
+
+        const passedPlayer =
+            passedDistance > p.radius * 1.5;
 
         if (
-            distanceToPlayer < 24 ||
             p.life <= 0 ||
-            p.x < -100 ||
-            p.x > WIDTH + 100 ||
-            p.y < -100 ||
-            p.y > HEIGHT + 100
+            (p.dodged && passedPlayer) ||
+            p.x < -150 ||
+            p.x > WIDTH + 150 ||
+            p.y < -150 ||
+            p.y > HEIGHT + 150
         ) {
 
             state.objects.splice(i, 1);
@@ -2620,7 +2310,6 @@ function updateProjectiles(dt) {
         }
 
     }
-
 }
 
 
