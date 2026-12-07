@@ -1,29 +1,40 @@
-<!DOCTYPE html><html lang="en"><head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>THE UNBEATABLE ONE</title>
 
-<link rel="stylesheet" href="style.css">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    >
 
-</head><body><!-- MAIN GAME -->
-<main id="game">
+    <meta name="theme-color" content="#100b1d">
 
-    <!-- TOP HUD -->
+    <title>THE UNBEATABLE ONE</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div id="game">
+
+    <!-- ================= TOP HUD ================= -->
+
     <header class="game-header">
 
         <div class="game-title">
-            <h1>THE UNBEATABLE ONE</h1>
-            <p>Good luck defeating him.</p>
+            THE UNBEATABLE ONE
         </div>
 
         <div class="game-stats">
 
-            <div class="score-box">
-                <span>SCORE</span>
-                <strong id="score">0</strong>
+            <div id="score">
+                SCORE: 0
             </div>
 
             <button id="achievementBtn">
-                🏆 Achievements
+                🏆
             </button>
 
             <button id="exitBtn">
@@ -35,208 +46,271 @@
     </header>
 
 
-    <!-- GAME ROOM -->
-    <section id="gameRoom">
+    <!-- ================= BEDROOM ================= -->
 
-        <!-- ROOM DECORATIONS -->
+    <main id="gameRoom">
+
+        <!-- Window -->
+
         <div class="window">
             <div class="moon"></div>
         </div>
 
-        <div class="poster">
-            THE<br>
-            UNBEATABLE<br>
-            ONE
-        </div>
+
+        <!-- Wall poster -->
+
+        <div class="poster"></div>
+
+
+        <!-- Shelf -->
 
         <div class="shelf"></div>
+
+
+        <!-- Gaming setup -->
 
         <div class="gaming-desk">
             <div class="monitor"></div>
         </div>
 
+
+        <!-- Beanbag -->
+
         <div class="beanbag"></div>
+
+
+        <!-- Bedroom door -->
 
         <div class="room-door"></div>
 
 
-        <!-- STICKMAN -->
+        <!-- ================= STICKMAN ================= -->
+
         <div id="stickman">
 
-            <svg id="stickmanSVG"
-                 viewBox="0 0 120 220"
-                 xmlns="http://www.w3.org/2000/svg">
+            <svg
+                id="stickmanSVG"
+                viewBox="0 0 100 165"
+                xmlns="http://www.w3.org/2000/svg"
+            >
 
-                <!-- HEAD -->
-                <circle cx="60" cy="35" r="25"
-                        fill="white" stroke="black"
-                        stroke-width="3"/>
+                <!-- Head -->
 
-                <!-- EYES -->
-                <circle cx="51" cy="32" r="2.5" fill="black"/>
-                <circle cx="69" cy="32" r="2.5" fill="black"/>
+                <circle
+                    id="stickmanHead"
+                    cx="50"
+                    cy="25"
+                    r="19"
+                    fill="#ffffff"
+                />
 
-                <!-- ARROGANT MOUTH -->
-                <path d="M53 44 Q62 39 69 43"
-                      stroke="black"
-                      stroke-width="2"
-                      fill="none"/>
+                <!-- Eyes -->
 
-                <!-- BODY -->
-                <path d="M60 60 L60 135"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"/>
+                <circle
+                    cx="43"
+                    cy="23"
+                    r="2.2"
+                    fill="#111111"
+                />
 
-                <!-- LEFT ARM -->
-                <path d="M60 75 L28 100 L40 120"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"
-                      fill="none"/>
+                <circle
+                    cx="57"
+                    cy="23"
+                    r="2.2"
+                    fill="#111111"
+                />
 
-                <!-- RIGHT ARM -->
-                <path d="M60 75 L92 100 L80 120"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"
-                      fill="none"/>
+                <!-- Mouth -->
 
-                <!-- LEFT LEG -->
-                <path d="M60 135 L38 185"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"
-                      fill="none"/>
+                <path
+                    id="stickmanMouth"
+                    d="M43 33 Q50 36 57 32"
+                    stroke="#111111"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                />
 
-                <!-- RIGHT LEG -->
-                <path d="M60 135 L82 185"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"
-                      fill="none"/>
 
-                <!-- FEET -->
-                <path d="M38 185 L25 190"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"/>
+                <!-- Body -->
 
-                <path d="M82 185 L95 190"
-                      stroke="black"
-                      stroke-width="6"
-                      stroke-linecap="round"/>
+                <path
+                    id="stickmanBody"
+                    d="M50 45 L50 105"
+                    stroke="#ffffff"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                />
+
+
+                <!-- Arms -->
+
+                <path
+                    id="stickmanArms"
+                    d="
+                        M50 57
+                        L28 75
+                        L20 65
+
+                        M50 57
+                        L72 75
+                        L80 65
+                    "
+                    stroke="#ffffff"
+                    stroke-width="5"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                />
+
+
+                <!-- Legs -->
+
+                <path
+                    id="stickmanLegs"
+                    d="
+                        M50 105
+                        L32 143
+
+                        M50 105
+                        L68 143
+                    "
+                    stroke="#ffffff"
+                    stroke-width="5"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                />
 
             </svg>
 
         </div>
 
 
-        <!-- STICKMAN DIALOGUE -->
-        <div id="dialogueBox">
-            Too slow.
-        </div>
+        <!-- ================= DIALOGUE ================= -->
+
+        <div id="dialogueBox"></div>
 
 
-        <!-- GAME INSTRUCTIONS -->
+        <!-- Gameplay hint -->
+
         <div id="gameHint">
-            DRAG & THROW OBJECTS AT HIM!
+            Drag an object and throw it towards him.
         </div>
 
 
-        <!-- THROWING AREA -->
+        <!-- Object throwing area -->
+
         <div id="throwArea"></div>
 
 
-        <!-- CANDY NOT AVAILABLE INITIALLY -->
+        <!-- Candy reveal effects -->
+
         <div id="candyEffect"></div>
 
-    </section>
+    </main>
 
 
-    <!-- BOTTOM INVENTORY -->
+    <!-- ================= INVENTORY ================= -->
+
     <footer id="inventorySection">
 
-        <div class="inventory-heading">
-            <span>YOUR INVENTORY</span>
-            <span>DRAG TO THROW</span>
+        <div class="inventory-label">
+            INVENTORY
         </div>
 
         <div id="inventory">
 
-            <!-- NORMAL OBJECTS -->
-            <div class="inventory-item"
-                 data-object="slipper">
-                <span>🩴</span>
-                <small>Slipper</small>
+            <div
+                class="inventory-item"
+                data-object="slipper"
+                title="Slipper"
+            >
+                🩴
             </div>
 
-            <div class="inventory-item"
-                 data-object="egg">
-                <span>🥚</span>
-                <small>Egg</small>
+            <div
+                class="inventory-item"
+                data-object="egg"
+                title="Egg"
+            >
+                🥚
             </div>
 
-            <div class="inventory-item"
-                 data-object="tomato">
-                <span>🍅</span>
-                <small>Tomato</small>
+            <div
+                class="inventory-item"
+                data-object="tomato"
+                title="Tomato"
+            >
+                🍅
             </div>
 
-            <div class="inventory-item"
-                 data-object="ball">
-                <span>⚽</span>
-                <small>Ball</small>
+            <div
+                class="inventory-item"
+                data-object="ball"
+                title="Ball"
+            >
+                ⚽
             </div>
 
-            <div class="inventory-item"
-                 data-object="chair">
-                <span>🪑</span>
-                <small>Chair</small>
+            <div
+                class="inventory-item"
+                data-object="chair"
+                title="Chair"
+            >
+                🪑
+            </div>
+
+            <div
+                class="inventory-item"
+                data-object="camera"
+                title="Camera"
+            >
+                📷
+            </div>
+
+            <div
+                class="inventory-item"
+                data-object="axe"
+                title="Axe"
+            >
+                🪓
+            </div>
+
+            <div
+                class="inventory-item"
+                data-object="notebook"
+                title="Notebook"
+            >
+                📓
+            </div>
+
+            <div
+                class="inventory-item"
+                data-object="drum"
+                title="Drum"
+            >
+                🥁
+            </div>
+
+            <div
+                class="inventory-item"
+                data-object="yoyo"
+                title="Yoyo"
+            >
+                🪀
             </div>
 
 
-            <!-- SECRET SEQUENCE OBJECTS -->
-            <div class="inventory-item"
-                 data-object="camera">
-                <span>📷</span>
-                <small>Camera</small>
-            </div>
+            <!-- Hidden candy -->
 
-            <div class="inventory-item"
-                 data-object="axe">
-                <span>🪓</span>
-                <small>Axe</small>
-            </div>
-
-            <div class="inventory-item"
-                 data-object="notebook">
-                <span>📓</span>
-                <small>Notebook</small>
-            </div>
-
-            <div class="inventory-item"
-                 data-object="drum">
-                <span>🥁</span>
-                <small>Drum</small>
-            </div>
-
-            <div class="inventory-item"
-                 data-object="yoyo">
-                <span>🪀</span>
-                <small>Yoyo</small>
-            </div>
-
-
-            <!-- SECRET CANDY SLOT -->
-            <div id="candyItem"
-                 class="inventory-item candy-item"
-                 data-object="candy"
-                 hidden>
-
-                <span>🍬</span>
-                <small>Candy</small>
-
+            <div
+                id="candyItem"
+                class="inventory-item hidden"
+                data-object="candy"
+                title="Secret Candy"
+            >
+                🍬
             </div>
 
         </div>
@@ -244,66 +318,80 @@
     </footer>
 
 
-    <!-- ACHIEVEMENTS PANEL -->
-    <section id="achievementPanel" hidden>
+    <!-- ================= ACHIEVEMENTS ================= -->
+
+    <section id="achievementPanel">
 
         <div class="panel-content">
 
-            <button id="closeAchievements">✕</button>
-
             <h2>🏆 ACHIEVEMENTS</h2>
 
-            <h3>🤡 HALL OF SHAME</h3>
+            <h3>HALL OF SHAME</h3>
 
-            <div id="shameAchievements"></div>
+            <div id="shameAchievements">
+                No achievements unlocked yet.
+            </div>
 
-            <h3>👑 HALL OF FAME</h3>
+            <h3>HALL OF FAME</h3>
 
-            <div id="fameAchievements"></div>
+            <div id="fameAchievements">
+                No achievements unlocked yet.
+            </div>
+
+            <button id="closeAchievements">
+                CLOSE
+            </button>
 
         </div>
 
     </section>
 
 
-    <!-- EXIT CONFIRMATION -->
-    <section id="exitPanel" hidden>
+    <!-- ================= EXIT PANEL ================= -->
 
-        <div class="exit-content">
+    <section id="exitPanel">
 
-            <h2 id="exitMessage">
+        <div class="panel-content">
+
+            <h2>WAIT!</h2>
+
+            <p id="exitMessage">
                 Leaving already? We just started!
-            </h2>
+            </p>
 
-            <button id="stayBtn">
-                Stay and fight
-            </button>
+            <div class="exit-buttons">
 
-            <button id="leaveBtn">
-                I'm leaving
-            </button>
+                <button id="stayBtn">
+                    STAY
+                </button>
+
+                <button id="leaveBtn">
+                    LEAVE
+                </button>
+
+            </div>
 
         </div>
 
     </section>
 
 
-    <!-- ACHIEVEMENT NOTIFICATION -->
-    <div id="achievementNotification" hidden>
+    <!-- ================= ACHIEVEMENT NOTIFICATION ================= -->
 
-        <span>🏆</span>
+    <div id="achievementNotification">
 
-        <div>
-            <strong>Achievement Unlocked!</strong>
-            <p id="notificationText"></p>
+        <div id="notificationText">
+            Achievement Unlocked!
         </div>
 
     </div>
 
-</main>
+</div>
 
 
-<!-- JAVASCRIPT -->
+<!-- ================= JAVASCRIPT ================= -->
+
 <script src="script.js"></script>
 
-</body></html>
+</body>
+</html>
