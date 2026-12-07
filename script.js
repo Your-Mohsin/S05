@@ -1,59 +1,88 @@
 /* ==========================================
    THE UNBEATABLE ONE
-   MAIN GAME ENGINE
+   Main Game Engine
 ========================================== */
 
+const game = document.getElementById("game");
+const room = document.getElementById("gameRoom");
 const stickman = document.getElementById("stickman");
-const gameRoom = document.getElementById("gameRoom");
-const inventory = document.getElementById("inventory");
-const throwArea = document.getElementById("throwArea");
-
 const dialogueBox = document.getElementById("dialogueBox");
-const scoreDisplay = document.getElementById("score");
-
+const inventory = document.getElementById("inventory");
 const candyItem = document.getElementById("candyItem");
 
+const scoreDisplay = document.getElementById("score");
+const throwArea = document.getElementById("throwArea");
+const candyEffect = document.getElementById("candyEffect");
+
 const achievementPanel = document.getElementById("achievementPanel");
-const achievementBtn = document.getElementById("achievementBtn");
-const closeAchievements = document.getElementById("closeAchievements");
-
 const exitPanel = document.getElementById("exitPanel");
-const exitBtn = document.getElementById("exitBtn");
-const stayBtn = document.getElementById("stayBtn");
-const leaveBtn = document.getElementById("leaveBtn");
-const exitMessage = document.getElementById("exitMessage");
 
-const achievementNotification =
-    document.getElementById("achievementNotification");
-
-const notificationText =
-    document.getElementById("notificationText");
+const notification = document.getElementById("achievementNotification");
+const notificationText = document.getElementById("notificationText");
 
 
 /* ==========================================
-   GAME DATA
+   GAME CONFIGURATION
+========================================== */
+
+const CONFIG = {
+    normalProjectileSpeed: 330,
+    candyProjectileSpeed: 650,
+
+    stickmanMoveMin: 350,
+    stickmanMoveMax: 650,
+
+    dodgeDuration: 230,
+    dialogueDuration: 2600,
+
+    candyScore: 100
+};
+
+
+/* ==========================================
+   GAME STATE
 ========================================== */
 
 let score = 0;
+
 let totalThrows = 0;
-let missedThrows = 0;
-let successfulHits = 0;
+let totalDodges = 0;
+let misses = 0;
+
+let gameStartedAt = Date.now();
 
 let stickmanX = 50;
-let isDodging = false;
-let isFainted = false;
-let isEating = false;
-let isCandyUnlocked = false;
+let stickmanY = 56;
 
-let exitStage = 0;
-let lastDialogue = "";
+let moving = true;
+let fainted = false;
+let eatingCandy = false;
+let candyUnlocked = false;
 
-let lastIdleTime = Date.now();
-let lastDialogueTime = 0;
+let sequenceIndex = 0;
+
+let exitAttempts = 0;
+
+let currentDialogue = "";
+let dialogueTimeout = null;
+
+let notificationTimeout = null;
+
+let lastNormalDialogue = "";
+let lastMohsinDialogue = "";
+let lastIdleDialogue = "";
+
+let lastHintTime = 0;
 
 let achievementUnlocked = [];
 
-let candySequence = [];
+let dragData = null;
+
+
+/* ==========================================
+   SECRET SEQUENCE
+========================================== */
+
 const secretSequence = [
     "camera",
     "axe",
@@ -64,20 +93,17 @@ const secretSequence = [
 
 
 /* ==========================================
-   DIALOGUES
+   DIALOGUE DATABASE
 ========================================== */
 
 const normalDialogues = [
     "Too slow.",
-    "You really thought that would work?",
-    "I saw that coming.",
     "Try again. I'm bored.",
     "Your aim needs medical attention."
 ];
 
 const mohsinDialogues = [
     "By the way, Mohsin sent you here. Blame him.",
-    "I'm just following instructions.",
     "You know who to blame.",
     "Go ask Mohsin how to kill me.",
     "I'm not the problem here."
@@ -95,394 +121,449 @@ const candyHints = [
     "Is that a can... nvm"
 ];
 
+const candyDialogues = [
+    "Wait... is that candy?",
+    "For me?",
+    "Ow! I'm eating!",
+    "Can you wait?!",
+    "LET ME FINISH MY CANDY!",
+    "WHAT IS WRONG WITH YOU?!",
+    "Just one more bite..."
+];
+
 
 /* ==========================================
-   ACHIEVEMENT DATA
+   UTILITY FUNCTIONS
 ========================================== */
 
-const shameAchievements = [
-    {
-        id: "nice_try",
-        name: "Nice Try!",
-        description: "Miss 10 attacks.",
-        condition: () => missedThrows >= 10
-    },
-    {
-        id: "professional_miss",
-        name: "Professional Miss",
-        description: "Miss 25 attacks.",
-        condition: () => missedThrows >= 25
-    },
-    {
-        id: "bro_cant_aim",
-        name: "Bro Can't Aim",
-        description: "Miss 50 attacks.",
-        condition: () => missedThrows >= 50
-    },
-    {
-        id: "anger_issues",
-        name: "Anger Issues",
-        description: "Throw 20 objects.",
-        condition: () => totalThrows >= 20
-    },
-    {
-        id: "waste_resources",
-        name: "Waste of Resources",
-        description: "Throw 10 objects.",
-        condition: () => totalThrows >= 10
-    },
-    {
-        id: "still_trying",
-        name: "Still Trying?",
-        description: "Spend 5 minutes in the game.",
-        condition: () => Date.now() - gameStartTime >= 300000
-    },
-    {
-        id: "cant_touch",
-        name: "Can't Touch This",
-        description: "Experience 50 successful dodges.",
-        condition: () => dodgeCount >= 50
-    },
-    {
-        id: "mission_failed",
-        name: "Mission Failed Successfully",
-        description: "Try to leave the game.",
-        condition: () => exitStage >= 1
-    },
-    {
-        id: "hundred_attacks",
-        name: "You Need Help",
-        description: "Attempt 100 attacks.",
-        condition: () => totalThrows >= 100
-    }
-];
+function random(min, max) {
+    return Math.random() * (max - min) + min;
+}
 
-const fameAchievements = [
-    {
-        id: "unbeatable_defeated",
-        name: "THE UNBEATABLE ONE... DEFEATED!",
-        description: "You finally defeated the stickman.",
-        condition: () => isFainted
-    }
-];
+function randomItem(array) {
+    return array[Math.floor(Math.random() * array.length)];
+}
 
-let dodgeCount = 0;
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
 
-const gameStartTime = Date.now();
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
 
 
 /* ==========================================
    DIALOGUE SYSTEM
 ========================================== */
 
-function showDialogue(message) {
+function showDialogue(message, duration = CONFIG.dialogueDuration) {
+
+    if (fainted) return;
+
+    currentDialogue = message;
 
     dialogueBox.textContent = message;
-    dialogueBox.style.display = "block";
+    dialogueBox.classList.add("show");
 
-    lastDialogue = message;
-    lastDialogueTime = Date.now();
+    positionDialogue();
 
-    setTimeout(() => {
+    clearTimeout(dialogueTimeout);
 
-        if (dialogueBox.textContent === message) {
-            dialogueBox.style.display = "none";
-        }
-
-    }, 2800);
+    dialogueTimeout = setTimeout(() => {
+        dialogueBox.classList.remove("show");
+        currentDialogue = "";
+    }, duration);
 }
 
 
-function randomDialogue() {
+function positionDialogue() {
 
-    if (Date.now() - lastDialogueTime < 4500) {
-        return;
+    if (!dialogueBox.classList.contains("show")) return;
+
+    const roomRect = room.getBoundingClientRect();
+    const manRect = stickman.getBoundingClientRect();
+
+    const centerX =
+        manRect.left + manRect.width / 2 - roomRect.left;
+
+    const topY =
+        manRect.top - roomRect.top - 10;
+
+    dialogueBox.style.left = `${centerX}px`;
+    dialogueBox.style.top = `${Math.max(5, topY)}px`;
+
+    dialogueBox.style.transform = "translate(-50%, -100%)";
+}
+
+
+/* ==========================================
+   STICKMAN POSITION
+========================================== */
+
+function setStickmanPosition(x, y) {
+
+    stickmanX = clamp(x, 12, 88);
+    stickmanY = clamp(y, 30, 79);
+
+    stickman.style.left = `${stickmanX}%`;
+    stickman.style.top = `${stickmanY}%`;
+
+    positionDialogue();
+}
+
+
+function getStickmanCenter() {
+
+    const rect = stickman.getBoundingClientRect();
+
+    return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+    };
+}
+
+
+/* ==========================================
+   FAST STICKMAN MOVEMENT
+========================================== */
+
+async function moveStickman() {
+
+    if (!moving || fainted || eatingCandy) return;
+
+    const nextX = random(15, 85);
+    const nextY = random(34, 74);
+
+    const startX = stickmanX;
+    const startY = stickmanY;
+
+    const duration = random(
+        CONFIG.stickmanMoveMin,
+        CONFIG.stickmanMoveMax
+    );
+
+    const startTime = performance.now();
+
+    function animate(time) {
+
+        if (!moving || fainted || eatingCandy) return;
+
+        const progress = Math.min(
+            (time - startTime) / duration,
+            1
+        );
+
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        setStickmanPosition(
+            startX + (nextX - startX) * eased,
+            startY + (nextY - startY) * eased
+        );
+
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        }
     }
 
-    let pool;
+    requestAnimationFrame(animate);
 
-    if (Math.random() < 0.25) {
-        pool = mohsinDialogues;
+    await wait(duration);
+}
+
+
+async function movementLoop() {
+
+    while (true) {
+
+        if (!moving || fainted || eatingCandy) {
+            await wait(100);
+            continue;
+        }
+
+        await moveStickman();
+
+        await wait(random(100, 350));
+    }
+}
+
+
+/* ==========================================
+   FAST DODGE SYSTEM
+========================================== */
+
+async function dodgeAttack() {
+
+    if (fainted || eatingCandy) return;
+
+    totalDodges++;
+
+    const direction = Math.random();
+
+    const oldX = stickmanX;
+    const oldY = stickmanY;
+
+    let newX = oldX;
+    let newY = oldY;
+
+    if (direction < 0.35) {
+
+        newX = oldX < 50 ? random(55, 87) : random(13, 45);
+
+    } else if (direction < 0.60) {
+
+        newY = random(32, 45);
+
+    } else if (direction < 0.82) {
+
+        newY = random(65, 78);
+
     } else {
-        pool = normalDialogues;
+
+        newX = random(13, 87);
+        newY = random(32, 76);
     }
+
+    newX = clamp(newX, 12, 88);
+    newY = clamp(newY, 30, 79);
+
+    // Immediate dodge movement.
+    setStickmanPosition(newX, newY);
+
+    stickman.style.transition =
+        "left 0.12s cubic-bezier(.1,.8,.2,1), top 0.12s cubic-bezier(.1,.8,.2,1)";
+
+    await wait(CONFIG.dodgeDuration);
+
+    stickman.style.transition = "none";
+
+    // Most dodges remain silent.
+    if (Math.random() < 0.22) {
+        showDialogue(randomItem(normalDialogues));
+    }
+
+    checkAchievements();
+}
+
+
+/* ==========================================
+   DIALOGUE RANDOMIZATION
+========================================== */
+
+function showRandomNormalDialogue() {
 
     let message;
 
     do {
-        message = pool[
-            Math.floor(Math.random() * pool.length)
-        ];
-    } while (message === lastDialogue);
+        message = randomItem(normalDialogues);
+    } while (message === lastNormalDialogue && normalDialogues.length > 1);
+
+    lastNormalDialogue = message;
+
+    showDialogue(message);
+}
+
+
+function showRandomMohsinDialogue() {
+
+    let message;
+
+    do {
+        message = randomItem(mohsinDialogues);
+    } while (message === lastMohsinDialogue && mohsinDialogues.length > 1);
+
+    lastMohsinDialogue = message;
+
+    showDialogue(message);
+}
+
+
+function showRandomIdleDialogue() {
+
+    let message;
+
+    do {
+        message = randomItem(idleDialogues);
+    } while (message === lastIdleDialogue && idleDialogues.length > 1);
+
+    lastIdleDialogue = message;
 
     showDialogue(message);
 }
 
 
 /* ==========================================
-   STICKMAN MOVEMENT
+   OCCASIONAL MOHSIN DIALOGUES
 ========================================== */
 
-function moveStickman() {
+setInterval(() => {
 
-    if (isFainted || isEating || isDodging) {
-        return;
+    if (fainted || eatingCandy) return;
+
+    if (Math.random() < 0.35) {
+        showRandomMohsinDialogue();
     }
 
-    isDodging = true;
-
-    const direction = Math.random() < 0.5 ? -1 : 1;
-
-    const movement = 12 + Math.random() * 18;
-
-    stickmanX += direction * movement;
-
-    stickmanX = Math.max(12, Math.min(88, stickmanX));
-
-    stickman.style.transition = "left 0.35s ease, bottom 0.35s ease";
-
-    stickman.style.left = stickmanX + "%";
-
-    stickman.style.transform =
-        direction > 0
-        ? "translateX(-50%) rotate(8deg)"
-        : "translateX(-50%) rotate(-8deg)";
-
-    dodgeCount++;
-
-    setTimeout(() => {
-
-        stickman.style.transform = "translateX(-50%)";
-
-        isDodging = false;
-
-    }, 450);
-}
+}, 45000);
 
 
 /* ==========================================
-   RANDOM IDLE ANIMATIONS
-========================================== */
-
-function idleAnimation() {
-
-    if (isFainted || isEating || isDodging) {
-        return;
-    }
-
-    const actions = [
-        "yaw",
-        "scratch",
-        "look",
-        "stretch"
-    ];
-
-    const action =
-        actions[Math.floor(Math.random() * actions.length)];
-
-    if (action === "yaw") {
-
-        stickman.style.transform =
-            "translateX(-50%) rotate(-8deg)";
-
-    }
-
-    if (action === "scratch") {
-
-        stickman.style.transform =
-            "translateX(-50%) rotate(8deg)";
-
-    }
-
-    if (action === "look") {
-
-        stickman.style.transform =
-            "translateX(-50%) scaleX(-1)";
-
-    }
-
-    if (action === "stretch") {
-
-        stickman.style.transform =
-            "translateX(-50%) scaleY(1.08)";
-
-    }
-
-    setTimeout(() => {
-
-        stickman.style.transform = "translateX(-50%)";
-
-    }, 1400);
-
-    if (Math.random() < 0.3) {
-
-        const message =
-            idleDialogues[
-                Math.floor(Math.random() * idleDialogues.length)
-            ];
-
-        showDialogue(message);
-    }
-
-}
-
-
-/* ==========================================
-   STICKMAN AUTOMATIC BEHAVIOUR
+   IDLE SYSTEM
 ========================================== */
 
 setInterval(() => {
 
-    if (isFainted || isEating) return;
+    if (fainted || eatingCandy) return;
 
-    if (Math.random() < 0.65) {
-        moveStickman();
-    }
-
-}, 1800);
-
-
-setInterval(() => {
-
-    if (isFainted || isEating) return;
-
-    if (Date.now() - lastIdleTime > 6000) {
-
-        idleAnimation();
-
-        lastIdleTime = Date.now();
-    }
-
-}, 3000);
-
-
-setInterval(() => {
-
-    if (isFainted || isEating) return;
-
-    if (Math.random() < 0.4) {
-
-        const hint =
-            candyHints[
-                Math.floor(Math.random() * candyHints.length)
-            ];
-
-        if (Date.now() - lastDialogueTime > 15000) {
-            showDialogue(hint);
-        }
-
+    if (Math.random() < 0.35) {
+        showRandomIdleDialogue();
     }
 
 }, 30000);
 
 
 /* ==========================================
-   OBJECT DRAG AND THROW
+   CANDY HINTS
 ========================================== */
 
-let dragging = false;
-let draggedObject = null;
-let dragElement = null;
+setInterval(() => {
 
-let startX = 0;
-let startY = 0;
+    if (fainted || eatingCandy || candyUnlocked) return;
+
+    const now = Date.now();
+
+    if (now - lastHintTime < 75000) return;
+
+    if (totalThrows >= 4 && Math.random() < 0.35) {
+
+        showDialogue(randomItem(candyHints));
+
+        lastHintTime = now;
+    }
+
+}, 25000);
 
 
-inventory.addEventListener("pointerdown", function(event) {
+/* ==========================================
+   INVENTORY DRAG SYSTEM
+========================================== */
 
-    const item = event.target.closest(".inventory-item");
+inventory.querySelectorAll(".inventory-item").forEach(item => {
 
-    if (!item || item.hidden) return;
+    item.addEventListener("pointerdown", startDrag);
 
-    dragging = true;
-    draggedObject = item.dataset.object;
+});
 
-    const rect = item.getBoundingClientRect();
 
-    startX = rect.left + rect.width / 2;
-    startY = rect.top + rect.height / 2;
+function startDrag(event) {
 
-    dragElement = document.createElement("div");
+    if (fainted || eatingCandy) return;
 
-    dragElement.textContent =
-        item.querySelector("span").textContent;
-
-    dragElement.style.position = "fixed";
-    dragElement.style.left = event.clientX + "px";
-    dragElement.style.top = event.clientY + "px";
-
-    dragElement.style.fontSize = "35px";
-    dragElement.style.pointerEvents = "none";
-    dragElement.style.zIndex = "1000";
-
-    dragElement.style.transform = "translate(-50%, -50%)";
-
-    document.body.appendChild(dragElement);
-
-    inventory.setPointerCapture(event.pointerId);
+    if (this.classList.contains("hidden")) return;
 
     event.preventDefault();
 
+    const objectName = this.dataset.object;
+
+    dragData = {
+        object: objectName,
+        element: this
+    };
+
+    const ghost = document.createElement("div");
+
+    ghost.className = "drag-ghost";
+    ghost.textContent = this.textContent;
+
+    ghost.id = "dragGhost";
+
+    document.body.appendChild(ghost);
+
+    moveGhost(event.clientX, event.clientY);
+
+    this.setPointerCapture?.(event.pointerId);
+}
+
+
+function moveGhost(x, y) {
+
+    const ghost = document.getElementById("dragGhost");
+
+    if (!ghost) return;
+
+    ghost.style.left = `${x}px`;
+    ghost.style.top = `${y}px`;
+}
+
+
+document.addEventListener("pointermove", event => {
+
+    if (!dragData) return;
+
+    moveGhost(event.clientX, event.clientY);
+
 });
 
 
-document.addEventListener("pointermove", function(event) {
+document.addEventListener("pointerup", event => {
 
-    if (!dragging || !dragElement) return;
+    if (!dragData) return;
 
-    dragElement.style.left = event.clientX + "px";
-    dragElement.style.top = event.clientY + "px";
+    const objectName = dragData.object;
 
-});
+    const ghost = document.getElementById("dragGhost");
 
+    if (ghost) ghost.remove();
 
-document.addEventListener("pointerup", function(event) {
+    const roomRect = room.getBoundingClientRect();
 
-    if (!dragging) return;
+    const stickCenter = getStickmanCenter();
 
-    const targetX = event.clientX;
-    const targetY = event.clientY;
+    const releaseX = event.clientX;
+    const releaseY = event.clientY;
 
-    if (dragElement) {
-        dragElement.remove();
+    const distance = Math.hypot(
+        releaseX - stickCenter.x,
+        releaseY - stickCenter.y
+    );
+
+    // Must release inside the room and near the stickman.
+    const insideRoom =
+        releaseX >= roomRect.left &&
+        releaseX <= roomRect.right &&
+        releaseY >= roomRect.top &&
+        releaseY <= roomRect.bottom;
+
+    const aimedAtStickman = distance < 155;
+
+    if (insideRoom && aimedAtStickman) {
+
+        throwObject(objectName, releaseX, releaseY);
+
     }
 
-    const object = draggedObject;
-
-    dragging = false;
-    draggedObject = null;
-    dragElement = null;
-
-    if (!object) return;
-
-    const roomRect = gameRoom.getBoundingClientRect();
-
-    const insideRoom =
-        targetX >= roomRect.left &&
-        targetX <= roomRect.right &&
-        targetY >= roomRect.top &&
-        targetY <= roomRect.bottom;
-
-    if (!insideRoom) return;
-
-    throwObject(object, targetX, targetY);
+    dragData = null;
 
 });
 
 
 /* ==========================================
-   THROW OBJECT
+   PROJECTILE THROWING
 ========================================== */
 
-function throwObject(object, targetX, targetY) {
+function throwObject(objectName, targetX, targetY) {
 
-    if (isFainted || isEating) return;
+    if (fainted || eatingCandy) return;
 
     totalThrows++;
 
+    const isCandy = objectName === "candy";
+
     const projectile = document.createElement("div");
 
-    const objectIcons = {
+    projectile.className = "projectile";
+
+    const icons = {
         slipper: "🩴",
         egg: "🥚",
         tomato: "🍅",
@@ -496,147 +577,115 @@ function throwObject(object, targetX, targetY) {
         candy: "🍬"
     };
 
-    projectile.textContent = objectIcons[object];
+    projectile.textContent = icons[objectName];
 
-    projectile.style.position = "absolute";
-    projectile.style.fontSize = "32px";
-    projectile.style.zIndex = "20";
-    projectile.style.pointerEvents = "none";
+    throwArea.appendChild(projectile);
 
-    const roomRect = gameRoom.getBoundingClientRect();
+    const inventoryRect =
+        dragData?.element?.getBoundingClientRect();
 
-    const startLeft = roomRect.width / 2;
-    const startTop = roomRect.height - 20;
+    const roomRect = room.getBoundingClientRect();
 
-    const finalLeft = targetX - roomRect.left;
-    const finalTop = targetY - roomRect.top;
+    const startX = inventoryRect
+        ? inventoryRect.left + inventoryRect.width / 2
+        : window.innerWidth / 2;
 
-    projectile.style.left = startLeft + "px";
-    projectile.style.top = startTop + "px";
+    const startY = inventoryRect
+        ? inventoryRect.top + inventoryRect.height / 2
+        : window.innerHeight - 50;
 
-    gameRoom.appendChild(projectile);
+    projectile.style.left = `${startX}px`;
+    projectile.style.top = `${startY}px`;
 
-    projectile.animate([
-        {
-            left: startLeft + "px",
-            top: startTop + "px",
-            transform: "rotate(0deg) scale(1)"
-        },
-        {
-            left: finalLeft + "px",
-            top: finalTop + "px",
-            transform: "rotate(360deg) scale(0.9)"
-        }
-    ], {
-        duration: 500,
-        easing: "ease-out",
-        fill: "forwards"
-    });
-
-    setTimeout(() => {
-
-        projectile.remove();
-
-        processHit(object, finalLeft, finalTop);
-
-    }, 500);
-
-}
-
-
-/* ==========================================
-   HIT DETECTION
-========================================== */
-
-function processHit(object, x, y) {
-
-    if (isFainted || isEating) return;
-
-    const stickRect = stickman.getBoundingClientRect();
-    const roomRect = gameRoom.getBoundingClientRect();
-
-    const centerX =
-        stickRect.left + stickRect.width / 2 - roomRect.left;
-
-    const centerY =
-        stickRect.top + stickRect.height / 2 - roomRect.top;
-
-    const distance = Math.sqrt(
-        Math.pow(x - centerX, 2) +
-        Math.pow(y - centerY, 2)
+    const distance = Math.hypot(
+        targetX - startX,
+        targetY - startY
     );
 
-    const isNear = distance < 110;
+    const speed = isCandy
+        ? CONFIG.candyProjectileSpeed
+        : CONFIG.normalProjectileSpeed;
 
-    // Candy is the ultimate weapon.
-    if (object === "candy" && isNear) {
+    const duration = distance / speed * 1000;
 
-        defeatStickman();
+    // Normal object attack:
+    // Stickman dodges BEFORE the slow projectile arrives.
 
-        candyItem.hidden = true;
-        isCandyUnlocked = false;
+    if (!isCandy) {
+
+        registerSecretThrow(objectName);
+
+        dodgeAttack();
+
+        misses++;
+
+    }
+
+    // Candy is the only object capable of hitting.
+    if (isCandy) {
+
+        if (!candyUnlocked) {
+            projectile.remove();
+            return;
+        }
+
+        startCandyAttack(projectile, targetX, targetY, duration);
 
         return;
     }
 
-    // Stickman dodges most attacks.
-    const hitChance = isNear ? 0.38 : 0;
-
-    if (Math.random() < hitChance) {
-
-        successfulHits++;
-
-        score += 10;
-        scoreDisplay.textContent = score;
-
-        stickman.style.transform =
-            "translateX(-50%) rotate(15deg)";
-
-        setTimeout(() => {
-            stickman.style.transform = "translateX(-50%)";
-        }, 350);
-
-        showDialogue(
-            "Okay... that actually hurt."
-        );
-
-    } else {
-
-        missedThrows++;
-
-        moveStickman();
-
-        if (Math.random() < 0.5) {
-            randomDialogue();
+    // Animate normal projectile.
+    projectile.animate(
+        [
+            {
+                left: `${startX}px`,
+                top: `${startY}px`,
+                transform: "rotate(0deg) scale(1)"
+            },
+            {
+                left: `${targetX}px`,
+                top: `${targetY}px`,
+                transform: "rotate(480deg) scale(0.75)"
+            }
+        ],
+        {
+            duration: Math.max(250, duration),
+            easing: "linear",
+            fill: "forwards"
         }
-    }
+    ).onfinish = () => {
 
-    // Check special sequence only on actual hits.
-    if (Math.random() < hitChance) {
-        checkCandySequence(object);
-    }
+        projectile.remove();
+
+    };
 
     checkAchievements();
-
 }
 
 
 /* ==========================================
-   SECRET CANDY SEQUENCE
+   SECRET SEQUENCE VALIDATION
 ========================================== */
 
-function checkCandySequence(object) {
+function registerSecretThrow(objectName) {
 
-    if (isCandyUnlocked) return;
+    if (candyUnlocked) return;
 
-    const expected =
-        secretSequence[candySequence.length];
+    const expected = secretSequence[sequenceIndex];
 
-    if (object === expected) {
+    if (objectName === expected) {
 
-        candySequence.push(object);
+        sequenceIndex++;
 
-        if (candySequence.length === secretSequence.length) {
+        // Subtle feedback.
+        stickman.style.filter =
+            "drop-shadow(0 0 12px rgba(174,120,255,0.8))";
+
+        setTimeout(() => {
+            stickman.style.filter = "";
+        }, 350);
+
+        if (sequenceIndex === secretSequence.length) {
 
             summonCandy();
 
@@ -644,69 +693,192 @@ function checkCandySequence(object) {
 
     } else {
 
-        // Wrong object resets the sequence.
-        candySequence = [];
+        // Wrong object resets the entire sequence.
+        sequenceIndex = 0;
 
     }
 
 }
 
 
+/* ==========================================
+   CANDY UNLOCK
+========================================== */
+
 function summonCandy() {
 
-    isCandyUnlocked = true;
+    if (candyUnlocked) return;
 
-    candyItem.hidden = false;
+    candyUnlocked = true;
 
-    showDialogue("YOU SUMMONED THE CANDY!");
+    candyItem.classList.remove("hidden");
+
+    const message = document.createElement("div");
+
+    message.textContent = "YOU SUMMONED THE CANDY!";
+
+    message.style.cssText = `
+        padding: 18px 24px;
+        border-radius: 16px;
+        color: white;
+        font-size: 18px;
+        font-weight: 900;
+        text-align: center;
+        background: linear-gradient(135deg,#8e50ce,#38205f);
+        border: 1px solid #e3baff;
+        box-shadow: 0 0 30px #a75cff;
+        animation: candyReveal 0.8s ease-out;
+    `;
+
+    candyEffect.appendChild(message);
+
+    setTimeout(() => {
+        message.remove();
+    }, 3500);
+
+    showDialogue("Wait... what is that?", 2500);
 
 }
 
 
 /* ==========================================
-   CANDY DEFEAT
+   CANDY ATTACK
 ========================================== */
 
-function defeatStickman() {
+async function startCandyAttack(
+    projectile,
+    targetX,
+    targetY,
+    duration
+) {
 
-    if (isFainted) return;
+    if (!candyUnlocked || fainted || eatingCandy) {
+        projectile.remove();
+        return;
+    }
 
-    isEating = true;
+    // Stickman becomes distracted by candy.
+    moving = false;
 
-    showDialogue("Wait... is that candy?");
+    eatingCandy = true;
+
+    const startX = projectile.getBoundingClientRect().left;
+    const startY = projectile.getBoundingClientRect().top;
+
+    const animation = projectile.animate(
+        [
+            {
+                left: `${startX}px`,
+                top: `${startY}px`,
+                transform: "rotate(0deg) scale(1)"
+            },
+            {
+                left: `${targetX}px`,
+                top: `${targetY}px`,
+                transform: "rotate(360deg) scale(1.2)"
+            }
+        ],
+        {
+            duration: Math.max(250, duration),
+            easing: "ease-out",
+            fill: "forwards"
+        }
+    );
+
+    await animation.finished;
+
+    projectile.remove();
+
+    // Candy successfully hits.
+    score += CONFIG.candyScore;
+
+    scoreDisplay.textContent = `SCORE: ${score}`;
+
+    scoreDisplay.style.transform = "scale(1.15)";
 
     setTimeout(() => {
+        scoreDisplay.style.transform = "scale(1)";
+    }, 250);
 
-        showDialogue("For me?");
+    await candyEatingSequence();
 
-    }, 1000);
+}
 
-    setTimeout(() => {
 
-        showDialogue("LET ME FINISH MY CANDY!");
+/* ==========================================
+   CANDY EATING SEQUENCE
+========================================== */
 
-        stickman.style.transform =
-            "translateX(-50%) scale(1.08)";
+async function candyEatingSequence() {
 
-    }, 2500);
+    const head = document.getElementById("stickmanHead");
+    const mouth = document.getElementById("stickmanMouth");
 
-    setTimeout(() => {
+    head.setAttribute("fill", "#ffe3a6");
 
-        isEating = false;
-        isFainted = true;
+    for (const line of candyDialogues) {
 
-        stickman.style.transition = "transform 0.8s ease";
+        showDialogue(line, 1700);
 
-        stickman.style.transform =
-            "translateX(-50%) rotate(90deg) translateY(45px)";
+        await wait(1900);
 
-        showDialogue("YOU USED CANDY AGAINST ME?!");
+    }
 
-        unlockAchievement("unbeatable_defeated");
+    showDialogue("YOU USED CANDY AGAINST ME?!", 3000);
 
-        checkAchievements();
+    head.setAttribute("fill", "#ffffff");
 
-    }, 4500);
+    await wait(2500);
+
+    defeatStickman();
+
+}
+
+
+/* ==========================================
+   STICKMAN DEFEAT
+========================================== */
+
+async function defeatStickman() {
+
+    fainted = true;
+
+    eatingCandy = false;
+
+    moving = false;
+
+    stickman.classList.remove("stickman-idle");
+
+    stickman.classList.add("stickman-fainted");
+
+    unlockAchievement(
+        "THE UNBEATABLE ONE... DEFEATED!",
+        "HALL OF FAME"
+    );
+
+    // Candy disappears after use.
+    candyItem.classList.add("hidden");
+
+    candyUnlocked = false;
+
+    sequenceIndex = 0;
+
+    await wait(5000);
+
+    // Recover for replayability.
+    stickman.classList.remove("stickman-fainted");
+
+    stickman.style.transform = "translate(-50%, -50%)";
+
+    fainted = false;
+
+    moving = true;
+
+    setStickmanPosition(random(20, 80), random(35, 70));
+
+    showDialogue("I'M BACK. DID YOU MISS ME?", 3000);
+
+    movementLoop();
 
 }
 
@@ -715,211 +887,87 @@ function defeatStickman() {
    ACHIEVEMENT SYSTEM
 ========================================== */
 
-function unlockAchievement(id) {
+function unlockAchievement(name, category) {
 
-    if (achievementUnlocked.includes(id)) return;
+    if (achievementUnlocked.includes(name)) return;
 
-    const allAchievements = [
-        ...shameAchievements,
-        ...fameAchievements
-    ];
+    achievementUnlocked.push(name);
 
-    const achievement =
-        allAchievements.find(item => item.id === id);
+    localStorage.setItem(
+        "unbeatableAchievements",
+        JSON.stringify(achievementUnlocked)
+    );
 
-    if (!achievement) return;
+    showAchievementNotification(name);
 
-    achievementUnlocked.push(id);
+    renderAchievements();
 
-    notificationText.textContent = achievement.name;
+}
 
-    achievementNotification.hidden = false;
 
-    setTimeout(() => {
+function showAchievementNotification(name) {
 
-        achievementNotification.hidden = true;
+    notificationText.textContent =
+        `🏆 Achievement Unlocked: ${name}`;
+
+    notification.classList.add("show");
+
+    clearTimeout(notificationTimeout);
+
+    notificationTimeout = setTimeout(() => {
+
+        notification.classList.remove("show");
 
     }, 3500);
-
-    updateAchievementPanel();
 
 }
 
 
 function checkAchievements() {
 
-    shameAchievements.forEach(achievement => {
+    if (misses >= 10) {
+        unlockAchievement("Nice Try!", "HALL OF SHAME");
+    }
 
-        if (
-            achievement.condition() &&
-            !achievementUnlocked.includes(achievement.id)
-        ) {
+    if (misses >= 25) {
+        unlockAchievement("Professional Miss", "HALL OF SHAME");
+    }
 
-            unlockAchievement(achievement.id);
+    if (misses >= 50) {
+        unlockAchievement("Bro Can't Aim", "HALL OF SHAME");
+    }
 
-        }
+    if (totalThrows >= 20) {
+        unlockAchievement("Anger Issues", "HALL OF SHAME");
+    }
 
-    });
+    if (totalThrows >= 10) {
+        unlockAchievement("Waste of Resources", "HALL OF SHAME");
+    }
 
-}
+    if (totalDodges >= 50) {
+        unlockAchievement("Can't Touch This", "HALL OF SHAME");
+    }
 
+    if (totalThrows >= 100) {
+        unlockAchievement("You Need Help", "HALL OF SHAME");
+    }
 
-function updateAchievementPanel() {
-
-    const shameContainer =
-        document.getElementById("shameAchievements");
-
-    const fameContainer =
-        document.getElementById("fameAchievements");
-
-    shameContainer.innerHTML = "";
-    fameContainer.innerHTML = "";
-
-    shameAchievements.forEach(achievement => {
-
-        const unlocked =
-            achievementUnlocked.includes(achievement.id);
-
-        const div = document.createElement("div");
-
-        div.textContent = unlocked
-            ? "🏆 " + achievement.name
-            : "🔒 ???";
-
-        shameContainer.appendChild(div);
-
-    });
-
-    fameAchievements.forEach(achievement => {
-
-        const unlocked =
-            achievementUnlocked.includes(achievement.id);
-
-        const div = document.createElement("div");
-
-        div.textContent = unlocked
-            ? "👑 " + achievement.name
-            : "🔒 ???";
-
-        fameContainer.appendChild(div);
-
-    });
+    if (Date.now() - gameStartedAt >= 300000) {
+        unlockAchievement("Still Trying?", "HALL OF SHAME");
+    }
 
 }
 
 
 /* ==========================================
-   ACHIEVEMENT BUTTON
+   ACHIEVEMENT PANEL
 ========================================== */
 
-achievementBtn.addEventListener("click", () => {
+function renderAchievements() {
 
-    updateAchievementPanel();
+    const shame = document.getElementById("shameAchievements");
+    const fame = document.getElementById("fameAchievements");
 
-    achievementPanel.hidden = false;
-
-});
-
-
-closeAchievements.addEventListener("click", () => {
-
-    achievementPanel.hidden = true;
-
-});
-
-
-/* ==========================================
-   EXIT SYSTEM
-========================================== */
-
-exitBtn.addEventListener("click", () => {
-
-    exitStage++;
-
-    if (exitStage === 1) {
-
-        exitMessage.textContent =
-            "Leaving already? We just started!";
-
-        stayBtn.textContent = "Stay and fight";
-        leaveBtn.textContent = "I'm leaving";
-
-    } else {
-
-        exitMessage.textContent =
-            "You haven't even managed to hit me properly.";
-
-        stayBtn.textContent = "One last try";
-        leaveBtn.textContent = "GET ME OUT OF HERE";
-
-    }
-
-    exitPanel.hidden = false;
-
-    checkAchievements();
-
-});
-
-
-stayBtn.addEventListener("click", () => {
-
-    exitPanel.hidden = true;
-
-});
-
-
-leaveBtn.addEventListener("click", () => {
-
-    if (exitStage === 1) {
-
-        exitStage = 2;
-
-        exitMessage.textContent =
-            "You haven't even managed to hit me properly.";
-
-        stayBtn.textContent = "One last try";
-        leaveBtn.textContent = "GET ME OUT OF HERE";
-
-    } else {
-
-        showDialogue("Finally. Some peace and quiet.");
-
-        exitPanel.hidden = true;
-
-        isFainted = true;
-
-        stickman.style.display = "none";
-
-        setTimeout(() => {
-
-            alert("Thanks for playing THE UNBEATABLE ONE!");
-
-        }, 500);
-
-    }
-
-});
-
-
-/* ==========================================
-   GAME TIMER
-========================================== */
-
-setInterval(() => {
-
-    checkAchievements();
-
-}, 1000);
-
-
-/* ==========================================
-   INITIAL GAME STATE
-========================================== */
-
-dialogueBox.style.display = "block";
-
-showDialogue("Too slow.");
-
-updateAchievementPanel();
-
-console.log("THE UNBEATABLE ONE loaded successfully!");
+    const hallOfFame =
+        "THE UNBEATABLE ONE... DEFEATED!";
