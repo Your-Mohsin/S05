@@ -1431,7 +1431,6 @@ function drawCharacter() {
    
        drawFace(s);
 
-    ctx.restore();
 }
 
 
