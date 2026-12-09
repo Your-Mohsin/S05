@@ -1,245 +1,54 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-
-<meta name="theme-color" content="#090817">
-
-<title>THE UNBEATABLE ONE</title>
-
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b1b">
+  <title>THE UNBEATABLE ONE</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-
-<div class="game">
-
-    <!-- HEADER -->
-
-    <header class="header">
-
-        <div class="logo">
-            <span class="small-title">THE LEGENDARY TARGET</span>
-            <h1>THE <span>UNBEATABLE</span> ONE</h1>
-        </div>
-
-        <button id="achievementButton"
-        class="achievement-button">
-            🏆 <span>ACHIEVEMENTS</span>
-        </button>
-
+  <main id="gameShell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✦</span><div><div class="eyebrow">THE LEGENDARY TARGET</div><h1>THE UNBEATABLE ONE</h1></div></div>
+      <div class="hud"><div class="hud-card"><small>SCORE</small><strong id="score">000</strong></div><button id="achBtn" class="hud-button">🏆 <span>ACHIEVEMENTS</span></button></div>
     </header>
 
-
-    <!-- GAME ARENA -->
-
-    <main class="arena-container">
-
-        <canvas id="gameCanvas"></canvas>
-
-        <div class="arena-top-label">
-            <span class="status-dot"></span>
-            <span id="characterMood">UNBOTHERED</span>
-        </div>
-
-        <div id="dialogue" class="dialogue">
-            Try me.
-        </div>
-
-        <div id="achievementToast"
-        class="achievement-toast">
-
-            <div class="toast-icon">🏆</div>
-
-            <div>
-                <strong id="toastTitle">ACHIEVEMENT</strong>
-                <span id="toastDescription"></span>
-            </div>
-
-        </div>
-
-        <div id="faintOverlay" class="faint-overlay">
-
-            <div class="faint-card">
-
-                <div class="faint-emoji">💫</div>
-
-                <h2>FINALLY...</h2>
-
-                <p>Someone actually got him.</p>
-
-                <button id="replayButton">
-                    PLAY AGAIN
-                </button>
-
-            </div>
-
-        </div>
-
-    </main>
-
-
-    <!-- INVENTORY -->
-
-    <section class="inventory-panel">
-
-        <div class="inventory-heading">
-
-            <div>
-                <span class="small-title">YOUR WEAPON COLLECTION</span>
-                <h2>Choose your weapon</h2>
-            </div>
-
-            <span class="drag-hint">
-                DRAG INTO THE ARENA
-            </span>
-
-        </div>
-
-
-        <div class="inventory" id="inventory">
-
-            <button class="inventory-item"
-            data-item="camera">
-
-                <span class="item-icon">📷</span>
-                <span class="item-name">
-                    <b>C</b>amera
-                </span>
-
-            </button>
-
-
-            <button class="inventory-item"
-            data-item="axe">
-
-                <span class="item-icon">🪓</span>
-                <span class="item-name">
-                    <b>A</b>xe
-                </span>
-
-            </button>
-
-
-            <button class="inventory-item"
-            data-item="notebook">
-
-                <span class="item-icon">📓</span>
-                <span class="item-name">
-                    <b>N</b>otebook
-                </span>
-
-            </button>
-
-
-            <button class="inventory-item"
-            data-item="drum">
-
-                <span class="item-icon">🥁</span>
-                <span class="item-name">
-                    <b>D</b>rum
-                </span>
-
-            </button>
-
-
-            <button class="inventory-item"
-            data-item="yoyo">
-
-                <span class="item-icon">🪀</span>
-                <span class="item-name">
-                    <b>Y</b>oyo
-                </span>
-
-            </button>
-
-
-            <button class="inventory-item tomato"
-            data-item="tomato">
-
-                <span class="item-icon">🍅</span>
-                <span class="item-name">
-                    Tomato
-                </span>
-
-            </button>
-
-        </div>
-
-
-        <div id="secretCandy" class="secret-candy hidden">
-
-            <span>🍬</span>
-
-            <div>
-                <strong>SECRET UNLOCKED</strong>
-                <small>The forbidden weakness.</small>
-            </div>
-
-            <button id="candyButton">
-                USE CANDY
-            </button>
-
-        </div>
-
-
-        <div class="inventory-footer">
-
-            <span>THE UNBEATABLE ONE</span>
-
-            <span id="throwCounter">
-                THROWS: 0
-            </span>
-
-        </div>
-
+    <section class="arena" aria-label="Game arena">
+      <div class="window"><div class="window-glow"></div><div class="window-stars"></div><div class="window-sill"></div></div>
+      <div class="moon"></div>
+      <div class="shelf"><span>▰</span><span>▰</span><span>▰</span><span>▰</span></div>
+      <div class="desk"><div class="monitor"><i></i><i></i><i></i></div><div class="desk-leg left"></div><div class="desk-leg right"></div></div>
+      <div class="plant"><i></i><i></i><i></i><b></b></div>
+      <div class="floor"></div>
+      <div class="rug"></div>
+      <div class="room-label"><span class="live-dot"></span> PRIVATE TRAINING ROOM</div>
+      <div class="target-name"><span>THE TARGET</span><b>NO MERCY MODE</b></div>
+      <canvas id="gameCanvas" aria-label="Stickman game animation"></canvas>
+      <div id="speech" class="speech" aria-live="polite">You're wasting your time.</div>
+      <div id="hint" class="hint">Tap an item below to throw it.</div>
+      <div id="toast" class="toast"></div>
+      <div id="startOverlay" class="overlay">
+        <div class="intro-card"><div class="intro-symbol">✦</div><p class="eyebrow">A VERY BAD IDEA</p><h2>THINK YOU CAN<br><em>BEAT ME?</em></h2><p>Five objects. One secret. One very annoying target.</p><button id="startBtn" class="primary-btn">ENTER THE ROOM <span>→</span></button><small>BEST EXPERIENCED WITH SOUND ON</small></div>
+      </div>
+      <div id="faintOverlay" class="overlay hidden"><div class="intro-card result-card"><div class="intro-symbol">✧</div><p class="eyebrow">IMPOSSIBLE? APPARENTLY NOT.</p><h2>TARGET<br><em>DEFEATED.</em></h2><p>Okay. That was unexpected.</p><button id="againBtn" class="primary-btn">PLAY AGAIN <span>↻</span></button></div></div>
     </section>
 
+    <section class="bottom-panel">
+      <div class="inventory-head"><div><p class="eyebrow">YOUR INVENTORY</p><h2>Choose your weapon <span>(figuratively)</span></h2></div><div class="sequence" id="sequence"><span class="seq-label">SECRET RECIPE</span><div class="seq-dots"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <div class="inventory" id="inventory">
+        <button class="item" data-item="camera"><span class="item-icon">📷</span><b>Camera</b><small>01</small></button>
+        <button class="item" data-item="axe"><span class="item-icon">🪓</span><b>Axe</b><small>02</small></button>
+        <button class="item" data-item="notebook"><span class="item-icon">📓</span><b>Notebook</b><small>03</small></button>
+        <button class="item" data-item="drum"><span class="item-icon">🥁</span><b>Drum</b><small>04</small></button>
+        <button class="item" data-item="yoyo"><span class="item-icon">🪀</span><b>Yoyo</b><small>05</small></button>
+        <button class="item locked" data-item="candy" disabled><span class="item-icon">🔒</span><b>???</b><small>SECRET</small></button>
+      </div>
+      <footer><span>⚡ He dodges everything. Almost.</span><span class="footer-right">MADE TO BE UNBEATABLE <b>✦</b></span></footer>
+    </section>
+  </main>
 
-    <!-- ACHIEVEMENT MODAL -->
-
-    <div id="achievementModal"
-    class="modal hidden">
-
-        <div class="modal-card">
-
-            <button id="closeAchievements"
-            class="close-button">✕</button>
-
-            <span class="small-title">
-                YOUR GAME HISTORY
-            </span>
-
-            <h2>Achievements</h2>
-
-            <div class="achievement-section">
-
-                <h3>🤡 HALL OF SHAME</h3>
-
-                <div id="shameList"
-                class="achievement-list"></div>
-
-            </div>
-
-            <div class="achievement-section">
-
-                <h3>👑 HALL OF FAME</h3>
-
-                <div id="fameList"
-                class="achievement-list"></div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <script src="script.js"></script>
-
-</div>
-
+  <div id="achModal" class="modal hidden"><div class="modal-card"><button class="close" id="closeAch">×</button><p class="eyebrow">YOUR LEGACY</p><h2>ACHIEVEMENTS</h2><div class="achievement-list" id="achievementList"></div></div></div>
+  <script src="script.js"></script>
 </body>
 </html>
