@@ -14,11 +14,11 @@
   const items = ['camera', 'axe', 'notebook', 'drum', 'yoyo', 'candy'];
 
   const icons = {
-    camera: '📷',
-    axe: '🪓',
-    notebook: '📓',
     drum: '🥁',
+    axe: '🪓',
     yoyo: '🪀',
+    notebook: '📓',
+    camera: '📷',
     candy: '🍬'
   };
 
