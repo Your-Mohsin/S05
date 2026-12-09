@@ -85,16 +85,17 @@
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  function showSpeech(message, duration = 1900) {
-    speech.textContent = message;
-    speech.classList.add('show');
+ function showSpeech(message, duration = 1900) {
+  if (speech.classList.contains('show')) return;
 
-    clearTimeout(dialogueTimer);
-    dialogueTimer = setTimeout(
-      () => speech.classList.remove('show'),
-      duration
-    );
-  }
+  speech.textContent = message;
+  speech.classList.add('show');
+
+  clearTimeout(dialogueTimer);
+  dialogueTimer = setTimeout(() => {
+    speech.classList.remove('show');
+  }, duration);
+}
 
   function showToast(message) {
     toast.textContent = message;
@@ -155,14 +156,15 @@
     });
   }
 
-  function throwItem(id) {
-    if (!started || defeated) return;
-    if (id === 'candy' && recipeStep < 5) return;
+function throwItem(id) {
+  if (!started || defeated) return;
+  if (id === 'candy' && recipeStep < 5) return;
 
-    const index = items.indexOf(id);
+  const index = items.indexOf(id);
 
-    if (id !== 'candy') {
-      if (recipeStep < 5 && id === recipe[recipeStep]) {
+  if (id !== 'candy') {
+    if (recipeStep < 5) {
+      if (id === recipe[recipeStep]) {
         recipeStep++;
 
         unlockAch(index);
@@ -174,44 +176,51 @@
           hint.textContent = 'Something sweet might finally work.';
         }
       } else {
-        showSpeech(lines[Math.floor(Math.random() * lines.length)]);
+        recipeStep = 0;
+        updateInventory();
+        showSpeech('Wrong order. Start again.', 1900);
       }
     } else {
-      unlockAch(5);
-    }
-
-    const startX = W * 0.5;
-    const startY = H * 0.84;
-
-    // Aim at the head, body or legs so each dodge has something to avoid
-    const heights = { high: 100, mid: 70, low: 24 };
-    const zones = Object.keys(heights).filter(z => z !== lastZone);
-    const zone = id === 'candy' ? 'high' : zones[Math.floor(Math.random() * zones.length)];
-    lastZone = zone;
-
-    const aimX = W * 0.5;
-    const aimY = H * dude.y - heights[zone] * charScale();
-
-    throws.push({
-      id,
-      x: startX,
-      y: startY,
-      sx: startX,
-      sy: startY,
-      tx: aimX,
-      ty: aimY,
-      zone,
-      t: 0,
-      duration: id === 'candy' ? 1.0 : 0.95,
-      spin: Math.random() * Math.PI * 2,
-      dodged: false,
-      hit: false
-    });
-
-    if (id !== 'candy' && Math.random() < 0.16) {
       showSpeech(lines[Math.floor(Math.random() * lines.length)]);
     }
+  } else {
+    unlockAch(5);
   }
+
+  const startX = W * 0.5;
+  const startY = H * 0.84;
+
+  const heights = { high: 100, mid: 70, low: 24 };
+  const zones = Object.keys(heights).filter(z => z !== lastZone);
+  const zone = id === 'candy'
+    ? 'high'
+    : zones[Math.floor(Math.random() * zones.length)];
+
+  lastZone = zone;
+
+  const aimX = W * 0.5;
+  const aimY = H * dude.y - heights[zone] * charScale();
+
+  throws.push({
+    id,
+    x: startX,
+    y: startY,
+    sx: startX,
+    sy: startY,
+    tx: aimX,
+    ty: aimY,
+    zone,
+    t: 0,
+    duration: id === 'candy' ? 1.0 : 0.95,
+    spin: Math.random() * Math.PI * 2,
+    dodged: false,
+    hit: false
+  });
+
+  if (id !== 'candy' && Math.random() < 0.16) {
+    showSpeech(lines[Math.floor(Math.random() * lines.length)]);
+  }
+}
 
   document.querySelectorAll('.item').forEach(btn => {
     btn.addEventListener('click', () => throwItem(btn.dataset.item));
@@ -976,7 +985,7 @@
     ctx.translate(o.x, o.y);
     ctx.rotate(o.spin + o.t * 8);
 
-    ctx.font = '29px system-ui';
+    ctx.font = '20px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = o.id === 'candy' ? '#ffd66b' : '#ffffff';
