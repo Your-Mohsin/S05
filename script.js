@@ -1,3380 +1,780 @@
-/* =========================================================
-   THE UNBEATABLE ONE
-   MAIN GAME ENGINE
-   Version: Foundation Gameplay Build
-
-   Same permanent project.
-   HTML5 Canvas + JavaScript.
-========================================================= */
-
 (() => {
-
-"use strict";
-
-/* =========================================================
-   01. DOM REFERENCES
-========================================================= */
-
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
-
-const moodLabel = document.getElementById("characterMood");
-const dialogue = document.getElementById("dialogue");
-
-const toast = document.getElementById("achievementToast");
-const toastTitle = document.getElementById("toastTitle");
-const toastDescription = document.getElementById("toastDescription");
-
-const candyPanel = document.getElementById("secretCandy");
-const candyButton = document.getElementById("candyButton");
-
-const faintOverlay = document.getElementById("faintOverlay");
-const replayButton = document.getElementById("replayButton");
-
-const achievementButton =
-    document.getElementById("achievementButton");
-
-const achievementModal =
-    document.getElementById("achievementModal");
-
-const closeAchievements =
-    document.getElementById("closeAchievements");
-
-const shameList = document.getElementById("shameList");
-const fameList = document.getElementById("fameList");
-
-const throwCounter =
-    document.getElementById("throwCounter");
-
-
-/* =========================================================
-   02. GAME CONFIGURATION
-========================================================= */
-
-const CONFIG = {
-
-    gravity: 950,
-
-    playerCenter: 0.50,
-
-    playerGround: 0.77,
-
-    dodgeDuration: 0.62,
-
-    candyUnlockSequence: [
-        "camera",
-        "axe",
-        "notebook",
-        "drum",
-        "yoyo"
-    ],
-
-    objectSpeed: 720,
-
-    maxObjects: 20,
-
-    characterScale: 1
-
-};
-
-
-/* =========================================================
-   03. CANVAS AND SCREEN
-========================================================= */
-
-let WIDTH = 0;
-let HEIGHT = 0;
-
-let DPR = 1;
-
-let lastFrame = 0;
-let gameTime = 0;
-
-let animationFrame = null;
-
-function resizeCanvas() {
-
-    const rect = canvas.getBoundingClientRect();
-
-    WIDTH = rect.width;
-    HEIGHT = rect.height;
-
-    DPR = Math.min(
-        window.devicePixelRatio || 1,
-        2
-    );
-
-    canvas.width = Math.round(WIDTH * DPR);
-    canvas.height = Math.round(HEIGHT * DPR);
-
-    ctx.setTransform(
-        DPR,
-        0,
-        0,
-        DPR,
-        0,
-        0
-    );
-
-}
-
-window.addEventListener("resize", resizeCanvas);
-
-if ("ResizeObserver" in window) {
-
-    new ResizeObserver(resizeCanvas).observe(canvas);
-
-}
-
-resizeCanvas();
-
-
-/* =========================================================
-   04. GENERAL UTILITIES
-========================================================= */
-
-const clamp = (v, min, max) =>
-    Math.max(min, Math.min(max, v));
-
-const lerp = (a, b, t) =>
-    a + (b - a) * t;
-
-const random = (min, max) =>
-    Math.random() * (max - min) + min;
-
-const distance = (a, b) =>
-    Math.hypot(a.x - b.x, a.y - b.y);
-
-const smoothStep = t => {
-
-    t = clamp(t, 0, 1);
-
-    return t * t * (3 - 2 * t);
-
-};
-
-const easeOut = t =>
-    1 - Math.pow(1 - clamp(t, 0, 1), 3);
-
-const easeInOut = t => {
-
-    t = clamp(t, 0, 1);
-
-    return t < 0.5
-        ? 4 * t * t * t
-        : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-};
-
-
-/* =========================================================
-   05. GAME STATE
-========================================================= */
-
-const state = {
-
-    throws: 0,
-
-    candyUnlocked: false,
-
-    defeated: false,
-
-    running: true,
-
-    sequence: [],
-
-    objects: [],
-
-    particles: [],
-
-    achievements: {
-
-        shame: [],
-
-        fame: []
-
-    }
-
-};
-
-
-/* =========================================================
-   06. PLAYER CHARACTER
-========================================================= */
-
-const player = {
-
-    x: 0.50,
-
-    ground: 0.77,
-
-    mode: "idle",
-
-    reaction: "none",
-
-    reactionTime: 0,
-
-    reactionDuration: 0,
-
-    rotation: 0,
-
-    lean: 0,
-
-    duck: 0,
-
-    twist: 0,
-   
-   waistShift: 0,
-   
-   hipTilt: 0,
-
-   spineBend: 0,
-
-    recoil: 0,
-
-    jump: 0,
-
-    flip: 0,
-
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  const scoreEl = $('score');
+  const speech = $('speech');
+  const hint = $('hint');
+  const toast = $('toast');
+
+  const items = ['camera','axe','notebook','drum','yoyo','candy'];
+
+  const labels = {
+    camera:'Camera',
+    axe:'Axe',
+    notebook:'Notebook',
+    drum:'Drum',
+    yoyo:'Yoyo',
+    candy:'Candy'
+  };
+
+  const icons = {
+    camera:'📷',
+    axe:'🪓',
+    notebook:'📓',
+    drum:'🥁',
+    yoyo:'🪀',
+    candy:'🍬'
+  };
+
+  const recipe = ['camera','axe','notebook','drum','yoyo'];
+
+  const lines = [
+    'Too slow.',
+    'Try again. I’m bored.',
+    'Your aim needs medical attention.',
+    'I’m not the problem here.',
+    'You know who to blame.',
+    'Go ask Mohsin how to kill me.',
+    'By the way, Mohsin sent you here. Blame him.'
+  ];
+
+  const achievementData = [
+    ['📷','First Impression','You threw the camera. Bold choice.'],
+    ['🪓','Overreacting','You brought an axe to a dodge contest.'],
+    ['📓','Academic Weapon','The notebook has been deployed.'],
+    ['🥁','Making Noise','You tried to solve it with percussion.'],
+    ['🪀','String Theory','The yoyo joined the chaos.'],
+    ['🍬','Hall of Fame','You discovered the one thing he cannot dodge.']
+  ];
+
+  let W = 0, H = 0, dpr = 1;
+  let started = false;
+  let defeated = false;
+  let score = 0;
+  let recipeStep = 0;
+
+  let throws = [];
+  let particles = [];
+
+  let last = 0;
+  let dialogueTimer = 0;
+  let toastTimer = 0;
+
+  let achievements = new Set();
+
+  const dude = {
+    x: .5,
+    y: .69,
+    pose: 0,
+    poseFrom: 0,
+    poseTo: 0,
+    poseTime: 0,
+    poseDuration: .42,
     blink: 0,
+    breath: 0,
+    fall: 0
+  };
 
-    eyeExpression: "normal",
+  function resize() {
+    const r = canvas.getBoundingClientRect();
 
-    mouthExpression: "smile",
+    dpr = Math.min(devicePixelRatio || 1, 2);
 
-    headTilt: 0,
+    W = r.width;
+    H = r.height;
 
-    armSpread: 0,
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
 
-    leftArm: 0,
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
 
-    rightArm: 0,
+  new ResizeObserver(resize).observe(canvas);
+  resize();
 
-    leftLeg: 0,
+  function showSpeech(text, duration = 1900) {
+    speech.textContent = text;
+    speech.classList.add('show');
 
-    rightLeg: 0,
+    clearTimeout(dialogueTimer);
 
-    balance: 0,
+    dialogueTimer = setTimeout(
+      () => speech.classList.remove('show'),
+      duration
+    );
+  }
 
-    breathing: 0,
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
 
-    idleTimer: 0,
+    clearTimeout(toastTimer);
 
-    faintTime: 0,
+    toastTimer = setTimeout(
+      () => toast.classList.remove('show'),
+      2600
+    );
+  }
 
-    faintRotation: 0,
+  function unlockAch(id) {
+    if (achievements.has(id)) return;
 
-    faintScale: 1,
+    achievements.add(id);
 
-    lookDirection: 0,
+    renderAchievements();
 
-    expressionTimer: 0,
+    showToast(
+      '🏆 ACHIEVEMENT UNLOCKED · ' +
+      achievementData[id][1]
+    );
+  }
 
-    dodgeCount: 0
+  function renderAchievements() {
+    $('achievementList').innerHTML =
+      achievementData.map((a, i) => `
+        <div class="achievement ${achievements.has(i) ? '' : 'locked-ach'}">
+          <span class="badge">
+            ${achievements.has(i) ? a[0] : '🔒'}
+          </span>
 
-};
+          <div>
+            <b>${a[1]}</b>
+            <small>
+              ${achievements.has(i) ? a[2] : 'Not unlocked yet'}
+            </small>
+          </div>
+        </div>
+      `).join('');
+  }
 
+  function updateInventory() {
 
-/* =========================================================
-   07. BACKGROUND ENVIRONMENT
-========================================================= */
+    document.querySelectorAll('.item').forEach(btn => {
 
-const room = {
+      const id = btn.dataset.item;
 
-    stars: [],
+      btn.classList.toggle(
+        'used',
+        recipe.includes(id) &&
+        recipe.indexOf(id) < recipeStep
+      );
 
-    dust: [],
+      if (id === 'candy') {
 
-    initialized: false
+        const open = recipeStep >= 5;
 
-};
+        btn.disabled = !open;
 
+        btn.classList.toggle('locked', !open);
+        btn.classList.toggle('unlocked', open);
 
-function initializeEnvironment() {
+        btn.querySelector('.item-icon').textContent =
+          open ? '🍬' : '🔒';
 
-    room.stars = [];
-    room.dust = [];
+        btn.querySelector('b').textContent =
+          open ? 'Candy' : '???';
 
-    for (let i = 0; i < 35; i++) {
+        btn.querySelector('small').textContent =
+          open ? 'SECRET' : 'LOCKED';
+      }
+    });
 
-        room.stars.push({
+    document.querySelectorAll('.seq-dots i')
+      .forEach((dot, i) => {
+        dot.classList.toggle('done', i < recipeStep);
+      });
+  }
 
-            x: random(0.02, 0.98),
+  function throwItem(id) {
 
-            y: random(0.04, 0.43),
+    if (!started || defeated) return;
 
-            size: random(0.6, 1.8),
+    if (id === 'candy' && recipeStep < 5) return;
 
-            phase: random(0, Math.PI * 2)
+    const index = items.indexOf(id);
 
-        });
+    if (id !== 'candy') {
 
+      if (recipeStep < 5 && id === recipe[recipeStep]) {
+
+        recipeStep++;
+
+        unlockAch(index);
+
+        updateInventory();
+
+        if (recipeStep === 5) {
+
+          showSpeech(
+            'Wait... is that a can... nvm.',
+            2500
+          );
+
+          showToast('✨ SECRET UNLOCKED · CANDY');
+
+          hint.textContent =
+            'Something sweet might finally work.';
+        }
+
+      } else {
+
+        showSpeech(
+          lines[Math.floor(Math.random() * lines.length)]
+        );
+      }
+
+    } else {
+
+      unlockAch(5);
     }
 
-    for (let i = 0; i < 35; i++) {
+    const startX = W * .16;
+    const startY = H * .79;
 
-        room.dust.push({
+    const targetX = W * .5;
+    const targetY = H * .66;
 
-            x: random(0, WIDTH),
+    throws.push({
+      id,
+      x: startX,
+      y: startY,
+      sx: startX,
+      sy: startY,
+      tx: targetX,
+      ty: targetY,
+      t: 0,
+      duration: id === 'candy' ? 1.0 : .95,
+      spin: Math.random() * 6.28,
+      hit: false
+    });
 
-            y: random(0, HEIGHT),
+    if (id !== 'candy' && Math.random() < .2) {
+      showSpeech(
+        lines[Math.floor(Math.random() * lines.length)]
+      );
+    }
+  }
 
-            size: random(0.8, 2),
+  document.querySelectorAll('.item').forEach(btn => {
 
-            speed: random(5, 15),
+    btn.addEventListener('click', () => {
+      throwItem(btn.dataset.item);
+    });
 
-            alpha: random(0.08, 0.25)
+  });
 
-        });
+  $('startBtn').addEventListener('click', () => {
 
+    started = true;
+
+    $('startOverlay').classList.add('hidden');
+
+    showSpeech('Let’s get this over with.', 1800);
+
+    hint.textContent =
+      'Tap the objects. Watch him dodge.';
+  });
+
+  $('againBtn').addEventListener('click', resetGame);
+
+  $('achBtn').addEventListener('click', () => {
+
+    $('achModal').classList.remove('hidden');
+
+    renderAchievements();
+  });
+
+  $('closeAch').addEventListener('click', () => {
+
+    $('achModal').classList.add('hidden');
+  });
+
+  $('achModal').addEventListener('click', e => {
+
+    if (e.target === $('achModal')) {
+      $('achModal').classList.add('hidden');
     }
 
-    room.initialized = true;
+  });
 
-}
+  function resetGame() {
 
-initializeEnvironment();
+    started = true;
+    defeated = false;
 
+    score = 0;
+    recipeStep = 0;
 
-/* =========================================================
-   08. DRAWING HELPERS
-========================================================= */
+    throws = [];
+    particles = [];
 
-function roundedRect(
-    x,
-    y,
-    w,
-    h,
-    radius,
-    fill,
-    stroke = null
-) {
+    achievements.clear();
 
-    ctx.beginPath();
+    dude.fall = 0;
+    dude.pose = 0;
 
-    ctx.roundRect(
+    scoreEl.textContent = '000';
+
+    $('faintOverlay').classList.add('hidden');
+
+    updateInventory();
+    renderAchievements();
+
+    hint.textContent =
+      'Tap an item below to throw it.';
+
+    showSpeech('Round two? Predictable.', 1800);
+  }
+
+  function dodge() {
+
+    dude.poseFrom = dude.pose;
+
+    dude.poseTo =
+      (Math.random() * 2 - 1) *
+      (.65 + Math.random() * .4);
+
+    dude.poseTime = 0;
+
+    dude.poseDuration =
+      .34 + Math.random() * .24;
+  }
+
+  function burst(x, y) {
+
+    for (let i = 0; i < 26; i++) {
+
+      const a = Math.random() * Math.PI * 2;
+      const s = 35 + Math.random() * 150;
+
+      particles.push({
+
         x,
         y,
-        w,
-        h,
-        radius
-    );
 
-    if (fill) {
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 35,
 
-        ctx.fillStyle = fill;
-        ctx.fill();
+        life: .7 + Math.random() * .5,
+        max: .7 + Math.random() * .5,
 
+        r: 2 + Math.random() * 3
+      });
+    }
+  }
+
+  function update(dt) {
+
+    dude.breath += dt;
+
+    dude.blink = Math.max(0, dude.blink - dt);
+
+    if (Math.random() < .006) {
+      dude.blink = .13;
     }
 
-    if (stroke) {
+    if (dude.poseTime < dude.poseDuration) {
 
-        ctx.strokeStyle = stroke;
-        ctx.stroke();
+      dude.poseTime += dt;
 
+      const t = Math.min(
+        1,
+        dude.poseTime / dude.poseDuration
+      );
+
+      dude.pose =
+        dude.poseFrom +
+        (dude.poseTo - dude.poseFrom) *
+        (1 - Math.pow(1 - t, 3));
+
+    } else {
+
+      dude.pose *= Math.pow(.04, dt);
     }
 
-}
+    for (const o of throws) {
 
+      if (o.hit) continue;
 
-function drawGlow(x, y, radius, color) {
+      o.t += dt / o.duration;
 
-    const gradient = ctx.createRadialGradient(
-        x,
-        y,
-        0,
-        x,
-        y,
-        radius
-    );
+      const t = Math.min(1, o.t);
 
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(1, "transparent");
+      const ease = t < .65
+        ? (.5 * (t / .65))
+        : (
+            .5 +
+            .5 * (
+              1 -
+              Math.pow(
+                1 - (t - .65) / .35,
+                3
+              )
+            )
+          );
 
-    ctx.fillStyle = gradient;
+      o.x = o.sx + (o.tx - o.sx) * ease;
 
-    ctx.fillRect(
-        x - radius,
-        y - radius,
-        radius * 2,
-        radius * 2
-    );
+      o.y =
+        o.sy +
+        (o.ty - o.sy) * ease -
+        Math.sin(t * Math.PI) * H * .12;
 
-}
+      if (
+        t > .62 &&
+        !o.dodged &&
+        o.id !== 'candy'
+      ) {
 
+        o.dodged = true;
 
-function drawLine(
-    x1,
-    y1,
-    x2,
-    y2,
-    width,
-    color
-) {
+        dodge();
+      }
+
+      if (t >= 1) {
+
+        o.hit = true;
+
+        if (o.id === 'candy') {
+
+          defeated = true;
+
+          dude.fall = 0;
+
+          burst(o.tx, o.ty);
+
+          score += 100;
+
+          scoreEl.textContent =
+            String(score).padStart(3, '0');
+
+          hint.textContent =
+            'The impossible just happened.';
+
+          setTimeout(() => {
+            $('faintOverlay').classList.remove('hidden');
+          }, 1050);
+
+        } else {
+
+          burst(o.tx, o.ty);
+        }
+      }
+    }
+
+    throws = throws.filter(o => !o.hit);
+
+    for (const p of particles) {
+
+      p.life -= dt;
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      p.vy += 210 * dt;
+    }
+
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  function line(x1, y1, x2, y2, width = 5) {
+
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#f5f5ff';
 
     ctx.beginPath();
 
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
 
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
     ctx.stroke();
+  }
 
-}
+  function drawDude() {
 
+    const cx = W * dude.x;
+    const base = H * dude.y;
 
-function drawCircle(
-    x,
-    y,
-    radius,
-    color
-) {
+    const scale =
+      Math.min(W / 520, H / 500) * 1.25;
 
-    ctx.beginPath();
-
-    ctx.arc(
-        x,
-        y,
-        radius,
-        0,
-        Math.PI * 2
-    );
-
-    ctx.fillStyle = color;
-    ctx.fill();
-
-}
-
-
-/* =========================================================
-   09. ROOM BACKGROUND
-========================================================= */
-
-function drawBackground() {
-
-    const sky = ctx.createLinearGradient(
-        0,
-        0,
-        0,
-        HEIGHT
-    );
-
-    sky.addColorStop(0, "#17172f");
-    sky.addColorStop(0.45, "#28213f");
-    sky.addColorStop(1, "#111426");
-
-    ctx.fillStyle = sky;
-
-    ctx.fillRect(
-        0,
-        0,
-        WIDTH,
-        HEIGHT
-    );
-
-
-    drawGlow(
-        WIDTH * 0.77,
-        HEIGHT * 0.20,
-        WIDTH * 0.50,
-        "#677bc22a"
-    );
-
-
-    /* WALL */
-
-    ctx.fillStyle = "#211d39";
-
-    ctx.fillRect(
-        0,
-        0,
-        WIDTH,
-        HEIGHT * 0.73
-    );
-
-
-    /* WALL LIGHTING */
-
-    const wallGlow = ctx.createLinearGradient(
-        0,
-        0,
-        0,
-        HEIGHT * 0.72
-    );
-
-    wallGlow.addColorStop(0, "#35305255");
-    wallGlow.addColorStop(1, "#16172c00");
-
-    ctx.fillStyle = wallGlow;
-
-    ctx.fillRect(
-        0,
-        0,
-        WIDTH,
-        HEIGHT * 0.73
-    );
-
-
-    drawWindow();
-
-    drawPoster();
-
-    drawShelves();
-
-    drawDesk();
-
-    drawDoor();
-
-    drawBeanbag();
-
-    drawFloor();
-
-    drawAmbientDust();
-
-}
-
-
-/* =========================================================
-   10. WINDOW AND MOON
-========================================================= */
-
-function drawWindow() {
-
-    const x = WIDTH * 0.07;
-    const y = HEIGHT * 0.12;
-
-    const w = WIDTH * 0.28;
-    const h = HEIGHT * 0.33;
-
-
-    roundedRect(
-        x - 7,
-        y - 7,
-        w + 14,
-        h + 14,
-        6,
-        "#0b1024",
-        "#9b9ac35a"
-    );
-
-
-    const gradient = ctx.createLinearGradient(
-        x,
-        y,
-        x + w,
-        y + h
-    );
-
-    gradient.addColorStop(0, "#172746");
-    gradient.addColorStop(1, "#34476d");
-
-    roundedRect(
-        x,
-        y,
-        w,
-        h,
-        2,
-        gradient
-    );
-
-
-    drawGlow(
-        x + w * 0.73,
-        y + h * 0.25,
-        w * 0.5,
-        "#91baff45"
-    );
-
-
-    /* MOON */
-
-    drawCircle(
-        x + w * 0.72,
-        y + h * 0.27,
-        Math.min(WIDTH, HEIGHT) * 0.027,
-        "#e7edff"
-    );
-
-
-    drawCircle(
-        x + w * 0.75,
-        y + h * 0.23,
-        Math.min(WIDTH, HEIGHT) * 0.025,
-        "#8299c8"
-    );
-
-
-    /* STARS */
-
-    room.stars.forEach(star => {
-
-        const alpha =
-            0.35 +
-            Math.sin(gameTime * 1.5 + star.phase) * 0.2;
-
-        ctx.globalAlpha = alpha;
-
-        drawCircle(
-            x + star.x * w,
-            y + star.y * h,
-            star.size,
-            "#edf2ff"
-        );
-
-    });
-
-    ctx.globalAlpha = 1;
-
-
-    /* WINDOW FRAME */
-
-    ctx.strokeStyle = "#8f91b96b";
-    ctx.lineWidth = 3;
-
-    ctx.beginPath();
-
-    ctx.moveTo(x + w / 2, y);
-    ctx.lineTo(x + w / 2, y + h);
-
-    ctx.moveTo(x, y + h / 2);
-    ctx.lineTo(x + w, y + h / 2);
-
-    ctx.stroke();
-
-
-    /* CURTAINS */
-
-    ctx.fillStyle = "#403050";
-
-    ctx.beginPath();
-
-    ctx.moveTo(x - 8, y - 10);
-    ctx.lineTo(x + w * 0.17, y - 10);
-    ctx.lineTo(x + w * 0.12, y + h);
-    ctx.lineTo(x - 5, y + h * 0.82);
-
-    ctx.fill();
-
-
-    ctx.beginPath();
-
-    ctx.moveTo(x + w * 0.83, y - 10);
-    ctx.lineTo(x + w + 8, y - 10);
-    ctx.lineTo(x + w + 5, y + h * 0.82);
-    ctx.lineTo(x + w * 0.88, y + h);
-
-    ctx.fill();
-
-}
-
-
-/* =========================================================
-   11. WALL POSTER
-========================================================= */
-
-function drawPoster() {
-
-    const x = WIDTH * 0.47;
-    const y = HEIGHT * 0.12;
-
-    const w = WIDTH * 0.20;
-    const h = HEIGHT * 0.23;
-
+    const lean = dude.pose * .24;
+    const duck = Math.abs(dude.pose) * 7;
 
     ctx.save();
 
-    ctx.shadowColor = "#0008";
+    ctx.translate(cx, base);
+    ctx.scale(scale, scale);
+    ctx.rotate(lean * .45);
+
+    ctx.shadowColor = '#a5cfff';
     ctx.shadowBlur = 12;
 
-    roundedRect(
-        x,
-        y,
-        w,
-        h,
-        3,
-        "#111327",
-        "#9b91ce66"
-    );
+    const bob =
+      Math.sin(dude.breath * 2.5) * 2;
 
-    ctx.restore();
+    const headY = -104 + bob + duck * .25;
 
+    ctx.fillStyle = '#f6f7ff';
 
-    roundedRect(
-        x + 6,
-        y + 6,
-        w - 12,
-        h - 12,
-        2,
-        "#292445"
-    );
+    ctx.beginPath();
+    ctx.arc(0, headY, 13, 0, Math.PI * 2);
+    ctx.fill();
 
+    ctx.shadowBlur = 0;
 
-    ctx.textAlign = "center";
+    // FACE
 
-    ctx.fillStyle = "#e3d9ff";
+    ctx.fillStyle = '#18213e';
 
-    ctx.font =
-        `900 ${Math.max(9, WIDTH * 0.019)}px Arial`;
+    if (dude.blink > 0) {
 
-    ctx.fillText(
-        "NO LIMITS",
-        x + w / 2,
-        y + h * 0.47
-    );
+      ctx.fillRect(-6, headY - 1, 4, 1.5);
+      ctx.fillRect(3, headY - 1, 4, 1.5);
 
+    } else {
 
-    ctx.fillStyle = "#a99bd6";
+      ctx.beginPath();
 
-    ctx.font =
-        `bold ${Math.max(6, WIDTH * 0.009)}px Arial`;
+      ctx.arc(-4, headY - 2, 1.5, 0, Math.PI * 2);
+      ctx.arc(4, headY - 2, 1.5, 0, Math.PI * 2);
 
-    ctx.fillText(
-        "NEVER BACK DOWN",
-        x + w / 2,
-        y + h * 0.68
-    );
-
-}
-
-
-/* =========================================================
-   12. SHELVES
-========================================================= */
-
-function drawShelves() {
-
-    const x = WIDTH * 0.77;
-    const w = WIDTH * 0.16;
-
-    for (let row = 0; row < 2; row++) {
-
-        const y = HEIGHT * (0.21 + row * 0.18);
-
-        ctx.fillStyle = "#46364b";
-
-        ctx.fillRect(
-            x,
-            y,
-            w,
-            5
-        );
-
-
-        const colors = [
-            "#64769a",
-            "#a47787",
-            "#ba9669",
-            "#596b89"
-        ];
-
-        for (let i = 0; i < 4; i++) {
-
-            const bx = x + 8 + i * (w - 20) / 4;
-
-            ctx.fillStyle = colors[(i + row) % colors.length];
-
-            roundedRect(
-                bx,
-                y - 22,
-                w * 0.10,
-                22,
-                2,
-                ctx.fillStyle
-            );
-
-        }
-
+      ctx.fill();
     }
-
-}
-
-
-
-/* =========================================================
-   13. GAMING DESK
-========================================================= */
-
-function drawDesk() {
-
-    const x = WIDTH * 0.59;
-    const y = HEIGHT * 0.54;
-    const w = WIDTH * 0.30;
-
-    /* DESK TOP */
-
-    roundedRect(
-        x,
-        y,
-        w,
-        9,
-        3,
-        "#28243d",
-        "#82769f"
-    );
-
-    /* DESK BODY */
-
-    ctx.fillStyle = "#19182d";
-
-    ctx.fillRect(
-        x + w * 0.08,
-        y + 9,
-        w * 0.84,
-        HEIGHT * 0.13
-    );
-
-    /* DESK LEGS */
-
-    ctx.fillStyle = "#34304a";
-
-    ctx.fillRect(
-        x + w * 0.12,
-        y + 9,
-        5,
-        HEIGHT * 0.13
-    );
-
-    ctx.fillRect(
-        x + w * 0.84,
-        y + 9,
-        5,
-        HEIGHT * 0.13
-    );
-
-    /* WIDE GAMING MONITOR */
-
-    roundedRect(
-        x + w * 0.14,
-        y - HEIGHT * 0.13,
-        w * 0.72,
-        HEIGHT * 0.13,
-        5,
-        "#090f1e",
-        "#8c84b75a"
-    );
-
-    roundedRect(
-        x + w * 0.17,
-        y - HEIGHT * 0.115,
-        w * 0.66,
-        HEIGHT * 0.10,
-        3,
-        "#263e63"
-    );
-
-    drawGlow(
-        x + w * 0.50,
-        y - HEIGHT * 0.065,
-        w * 0.30,
-        "#6dbdff38"
-    );
-
-    /* MONITOR STAND */
-
-    ctx.fillStyle = "#72718d";
-
-    ctx.fillRect(
-        x + w * 0.495,
-        y - 5,
-        3,
-        8
-    );
-
-    ctx.fillRect(
-        x + w * 0.40,
-        y + 2,
-        w * 0.20,
-        3
-    );
-
-    /* KEYBOARD */
-
-    roundedRect(
-        x + w * 0.36,
-        y - 3,
-        w * 0.28,
-        5,
-        2,
-        "#4d4b69"
-    );
-
-}
-
-
-
-/* =========================================================
-   14. DOOR
-========================================================= */
-
-function drawDoor() {
-
-    const x = WIDTH * 0.91;
-    const y = HEIGHT * 0.23;
-
-    const w = WIDTH * 0.075;
-    const h = HEIGHT * 0.49;
-
-
-    roundedRect(
-        x,
-        y,
-        w,
-        h,
-        5,
-        "#17152c",
-        "#a79acb5a"
-    );
-
-
-    roundedRect(
-        x + 5,
-        y + 5,
-        w - 10,
-        h - 10,
-        3,
-        "#352b49"
-    );
-
-
-    drawCircle(
-        x + w * 0.78,
-        y + h * 0.52,
-        3,
-        "#d9c28d"
-    );
-
-}
-
-
-/* =========================================================
-   15. BEANBAG
-========================================================= */
-
-function drawBeanbag() {
-
-    const x = WIDTH * 0.20;
-    const y = HEIGHT * 0.75;
-
-
-    ctx.fillStyle = "#352749";
 
     ctx.beginPath();
 
-    ctx.ellipse(
-        x,
-        y,
-        WIDTH * 0.11,
-        HEIGHT * 0.075,
-        -0.15,
-        0,
-        Math.PI * 2
-    );
+    ctx.arc(0, headY + 4, 3, 0, Math.PI);
 
-    ctx.fill();
-
-
-    ctx.fillStyle = "#61446e";
-
-    ctx.beginPath();
-
-    ctx.ellipse(
-        x,
-        y - 8,
-        WIDTH * 0.08,
-        HEIGHT * 0.05,
-        -0.15,
-        Math.PI,
-        Math.PI * 2
-    );
-
-    ctx.fill();
-
-}
-
-
-/* =========================================================
-   16. FLOOR
-========================================================= */
-
-function drawFloor() {
-
-    const floorY = HEIGHT * 0.73;
-
-    const gradient = ctx.createLinearGradient(
-        0,
-        floorY,
-        0,
-        HEIGHT
-    );
-
-    gradient.addColorStop(0, "#302541");
-    gradient.addColorStop(1, "#101426");
-
-
-    ctx.fillStyle = gradient;
-
-    ctx.fillRect(
-        0,
-        floorY,
-        WIDTH,
-        HEIGHT - floorY
-    );
-
-
-    ctx.strokeStyle = "#b49cd51b";
-    ctx.lineWidth = 1;
-
-
-    for (let i = 0; i < 8; i++) {
-
-        const y =
-            floorY +
-            Math.pow(i / 7, 1.7) * (HEIGHT - floorY);
-
-        ctx.beginPath();
-
-        ctx.moveTo(0, y);
-        ctx.lineTo(WIDTH, y);
-
-        ctx.stroke();
-
-    }
-
-
-    for (let i = -4; i <= 4; i++) {
-
-        ctx.beginPath();
-
-        ctx.moveTo(
-            WIDTH * 0.5 + i * WIDTH * 0.09,
-            floorY
-        );
-
-        ctx.lineTo(
-            WIDTH * 0.5 + i * WIDTH * 0.25,
-            HEIGHT
-        );
-
-        ctx.stroke();
-
-    }
-
-
-    /* RUG */
-
-    ctx.save();
-
-    ctx.translate(
-        WIDTH * 0.50,
-        HEIGHT * 0.87
-    );
-
-    ctx.scale(1, 0.28);
-
-    ctx.fillStyle = "#11172a";
-
-    ctx.beginPath();
-
-    ctx.ellipse(
-        0,
-        0,
-        WIDTH * 0.29,
-        HEIGHT * 0.30,
-        0,
-        0,
-        Math.PI * 2
-    );
-
-    ctx.fill();
-
-
-    ctx.strokeStyle = "#9585c43b";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#18213e';
+    ctx.lineWidth = 1.2;
 
     ctx.stroke();
 
-    ctx.restore();
+    const shoulderY = -82 + bob + duck * .35;
+    const hipY = -43 + duck * .55;
 
+    const shift = dude.pose * 17;
 
-    drawGlow(
-        WIDTH * 0.52,
-        HEIGHT * 0.84,
-        WIDTH * 0.36,
-        "#9b7bff18"
+    line(0, headY + 14, shift, shoulderY, 5.5);
+
+    line(shift, shoulderY, shift * .5, hipY, 6);
+
+    line(
+      shift * .5,
+      hipY,
+      -13 + shift * .2,
+      0,
+      5.5
     );
 
-}
+    line(
+      shift * .5,
+      hipY,
+      15 + shift * .2,
+      0,
+      5.5
+    );
 
+    // EXPRESSIVE ARMS
 
-/* =========================================================
-   17. AMBIENT DUST
-========================================================= */
+    const armSwing =
+      Math.sin(dude.breath * 3) * 3;
 
-function drawAmbientDust() {
+    line(
+      shift,
+      shoulderY,
+      shift - 19 - dude.pose * 8,
+      shoulderY + 20 + armSwing,
+      4.8
+    );
 
-    room.dust.forEach(p => {
+    line(
+      shift - 19 - dude.pose * 8,
+      shoulderY + 20 + armSwing,
+      shift - 24 - dude.pose * 10,
+      shoulderY + 34,
+      4.2
+    );
 
-        p.y -= p.speed * 0.016;
+    line(
+      shift,
+      shoulderY,
+      shift + 18 - dude.pose * 8,
+      shoulderY + 16 - armSwing,
+      4.8
+    );
 
-        if (p.y < 0) {
+    line(
+      shift + 18 - dude.pose * 8,
+      shoulderY + 16 - armSwing,
+      shift + 24 - dude.pose * 9,
+      shoulderY + 30,
+      4.2
+    );
 
-            p.y = HEIGHT;
+    ctx.restore();
+  }
 
-            p.x = random(0, WIDTH);
+  function drawObject(o) {
 
-        }
+    ctx.save();
 
+    ctx.translate(o.x, o.y);
 
-        ctx.globalAlpha =
-            p.alpha *
-            (0.7 + Math.sin(gameTime + p.x) * 0.3);
+    ctx.rotate(o.spin + o.t * 8);
 
+    ctx.font = '29px system-ui';
 
-        drawCircle(
-            p.x,
-            p.y,
-            p.size,
-            "#d9d7ff"
-        );
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-    });
+    ctx.shadowColor =
+      o.id === 'candy'
+        ? '#ffd66b'
+        : '#91caff';
+
+    ctx.shadowBlur =
+      o.id === 'candy'
+        ? 22
+        : 10;
+
+    ctx.fillText(icons[o.id], 0, 0);
+
+    ctx.restore();
+  }
+
+  function render() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    // SUBTLE ARENA LIGHTING
+
+    const glow = ctx.createRadialGradient(
+      W * .5,
+      H * .68,
+      5,
+      W * .5,
+      H * .68,
+      H * .4
+    );
+
+    glow.addColorStop(
+      0,
+      'rgba(126,157,255,.12)'
+    );
+
+    glow.addColorStop(
+      1,
+      'rgba(126,157,255,0)'
+    );
+
+    ctx.fillStyle = glow;
+
+    ctx.fillRect(0, 0, W, H);
+
+    // TARGET SHADOW
+
+    ctx.fillStyle = '#080d20aa';
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+      W * .5,
+      H * .72,
+      31,
+      8,
+      0,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fill();
+
+    if (!defeated) {
+
+      drawDude();
+
+    } else {
+
+      ctx.save();
+
+      ctx.translate(W * .5, H * .69);
+      ctx.rotate(1.25);
+
+      ctx.strokeStyle = '#f5f5ff';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+
+      ctx.arc(0, -10, 12, 0, Math.PI * 2);
+
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, 32);
+
+      ctx.moveTo(0, 10);
+      ctx.lineTo(-22, 23);
+
+      ctx.moveTo(0, 10);
+      ctx.lineTo(21, 22);
+
+      ctx.moveTo(0, 32);
+      ctx.lineTo(-20, 50);
+
+      ctx.moveTo(0, 32);
+      ctx.lineTo(20, 50);
+
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    throws.forEach(drawObject);
+
+    for (const p of particles) {
+
+      ctx.globalAlpha =
+        Math.max(0, p.life / p.max);
+
+      ctx.fillStyle = '#ffe49b';
+
+      ctx.beginPath();
+
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+
+      ctx.fill();
+    }
 
     ctx.globalAlpha = 1;
+  }
 
-}
-
-
-/* =========================================================
-   18. CHARACTER JOINT SYSTEM
-========================================================= */
-
-function point(x, y) {
-
-    return { x, y };
-
-}
-
-
-function drawJoint(
-    p,
-    radius,
-    color
-) {
-
-    drawCircle(
-        p.x,
-        p.y,
-        radius,
-        color
-    );
-
-}
-
-
-function drawLimb(
-    start,
-    joint,
-    end,
-    width,
-    color
-) {
-
-    drawLine(
-        start.x,
-        start.y,
-        joint.x,
-        joint.y,
-        width,
-        color
-    );
-
-
-    drawLine(
-        joint.x,
-        joint.y,
-        end.x,
-        end.y,
-        width * 0.85,
-        color
-    );
-
-
-    drawJoint(
-        joint,
-        width * 0.48,
-        color
-    );
-
-}
-
-
-/* =========================================================
-   19. CHARACTER FACE
-========================================================= */
-
-function drawFace(s) {
-
-    const headRadius = s * 0.145;
-    const headY = -s * 0.77;
-
-    ctx.save();
-
-    ctx.translate(0, headY);
-    ctx.rotate(player.headTilt);
-
-    // Clean white head
-    ctx.fillStyle = "#f5f5f5";
-    ctx.strokeStyle = "#f5f5f5";
-    ctx.lineWidth = 1;
-
-    ctx.beginPath();
-    ctx.arc(0, 0, headRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cold, narrow eyes
-    const eyeX = s * 0.052;
-    const eyeY = -s * 0.005;
-
-    ctx.fillStyle = "#111111";
-
-    if (player.blink >= 0.12) {
-
-        ctx.beginPath();
-
-        ctx.ellipse(
-            -eyeX, eyeY,
-            s * 0.019, s * 0.012,
-            -0.12, 0, Math.PI * 2
-        );
-
-        ctx.ellipse(
-            eyeX, eyeY,
-            s * 0.019, s * 0.012,
-            0.12, 0, Math.PI * 2
-        );
-
-        ctx.fill();
-
-    } else {
-
-        drawLine(
-            -eyeX - s * 0.018, eyeY,
-            -eyeX + s * 0.018, eyeY,
-            s * 0.012, "#111111"
-        );
-
-        drawLine(
-            eyeX - s * 0.018, eyeY,
-            eyeX + s * 0.018, eyeY,
-            s * 0.012, "#111111"
-        );
-
-    }
-
-    // Sharp inward-angled eyebrows
-    drawLine(
-        -eyeX - s * 0.027, -s * 0.052,
-        -eyeX + s * 0.018, -s * 0.063,
-        s * 0.013, "#111111"
-    );
-
-    drawLine(
-        eyeX - s * 0.018, -s * 0.063,
-        eyeX + s * 0.027, -s * 0.052,
-        s * 0.013, "#111111"
-    );
-
-    // Straight, emotionless mouth
-    drawLine(
-        -s * 0.027, s * 0.052,
-        s * 0.027, s * 0.052,
-        s * 0.010, "#222222"
-    );
-
-    ctx.restore();
-}
-
-/* =========================================================
-   20. CHARACTER BODY
-========================================================= */
-
-
-function drawCharacter() {
-
-    if (state.defeated) {
-        drawFaintedCharacter();
-        return;
-    }
-
-    const s = Math.min(WIDTH, HEIGHT) * 0.31;
-    const ground = HEIGHT * player.ground;
-    const x = WIDTH * player.x;
-    const y = ground - player.jump;
-
-    const bodyColor = "#f5f5f5";
-
-    const breathing =
-        Math.sin(gameTime * 2.2) * 0.008;
-
-    // Ground shadow
-    ctx.save();
-
-    const shadowSize =
-        1 - clamp(player.jump / (s * 0.8), 0, 0.7);
-
-    ctx.globalAlpha = 0.30 * shadowSize;
-    ctx.fillStyle = "#050611";
-
-    ctx.beginPath();
-    ctx.ellipse(
-        x, ground + 4,
-        s * 0.35 * shadowSize,
-        s * 0.06,
-        0, 0, Math.PI * 2
-    );
-    ctx.fill();
-
-    ctx.restore();
-
-    // Main character transform
-    ctx.save();
-
-    ctx.translate(x, y);
-    ctx.rotate(player.rotation);
-
-    const lean = player.lean;
-    const duck = player.duck;
-    const twist = player.twist;
-
-    const waistShift = player.waistShift || 0;
-    const hipTilt = player.hipTilt || 0;
-    const spineBend = player.spineBend || 0;
-
-    // Shoulder movement
-    const shoulderY =
-        -s * (0.53 - duck * 0.16) +
-        spineBend * s * 0.07;
-
-    const shoulderX =
-        -s * lean * 0.18 +
-        spineBend * s * 0.13;
-
-    // Independent hip movement
-    const hipY =
-        -s * (0.18 - duck * 0.06) +
-        hipTilt * s * 0.025;
-
-    const hipX =
-        s * waistShift -
-        s * lean * 0.06;
-
-    const shoulderL = point(
-        shoulderX - s * 0.105 - twist * s * 0.04,
-        shoulderY
-    );
-
-    const shoulderR = point(
-        shoulderX + s * 0.105 + twist * s * 0.04,
-        shoulderY
-    );
-
-    const hipL = point(
-        hipX - s * 0.075,
-        hipY
-    );
-
-    const hipR = point(
-        hipX + s * 0.075,
-        hipY
-    );
-
-    // Arms with independent elbows
-    const elbowL = point(
-        shoulderL.x - s * (0.12 + player.leftArm * 0.10),
-        shoulderY + s * (0.16 - Math.abs(player.leftArm) * 0.04)
-    );
-
-    const elbowR = point(
-        shoulderR.x + s * (0.12 + player.rightArm * 0.10),
-        shoulderY + s * (0.16 - Math.abs(player.rightArm) * 0.04)
-    );
-
-    const handL = point(
-        elbowL.x - s * (0.09 + player.leftArm * 0.06),
-        elbowL.y + s * (0.12 + player.leftArm * 0.04)
-    );
-
-    const handR = point(
-        elbowR.x + s * (0.09 + player.rightArm * 0.06),
-        elbowR.y + s * (0.12 + player.rightArm * 0.04)
-    );
-
-    // Independent leg lifting
-    const liftL = clamp(player.leftLeg, 0, 1);
-    const liftR = clamp(player.rightLeg, 0, 1);
-
-    const kneeL = point(
-        hipL.x - s * (0.045 + liftL * 0.07),
-        -s * 0.04 - s * liftL * 0.15
-    );
-
-    const kneeR = point(
-        hipR.x + s * (0.045 + liftR * 0.07),
-        -s * 0.04 - s * liftR * 0.15
-    );
-
-    const footL = point(
-        kneeL.x - s * 0.04 + liftL * s * 0.12,
-        s * 0.035 - s * liftL * 0.30
-    );
-
-    const footR = point(
-        kneeR.x + s * 0.04 - liftR * s * 0.12,
-        s * 0.035 - s * liftR * 0.30
-    );
-
-    // Arms
-    drawLimb(
-        shoulderL, elbowL, handL,
-        s * 0.043, bodyColor
-    );
-
-    drawLimb(
-        shoulderR, elbowR, handR,
-        s * 0.047, bodyColor
-    );
-
-    // Legs
-    drawLimb(
-        hipL, kneeL, footL,
-        s * 0.055, bodyColor
-    );
-
-    drawLimb(
-        hipR, kneeR, footR,
-        s * 0.057, bodyColor
-    );
-
-    // Flexible curved spine
-    ctx.strokeStyle = bodyColor;
-    ctx.lineWidth = s * 0.075;
-    ctx.lineCap = "round";
-
-    ctx.beginPath();
-
-    ctx.moveTo(
-        shoulderX,
-        shoulderY
-    );
-
-    ctx.quadraticCurveTo(
-        shoulderX + spineBend * s * 0.25 + lean * s * 0.20,
-        -s * (0.36 - duck * 0.08) + breathing * s,
-        hipX,
-        hipY
-    );
-
-    ctx.stroke();
-
-    // Neck
-    drawLine(
-        shoulderX,
-        shoulderY,
-        shoulderX - twist * s * 0.025,
-        -s * 0.65,
-        s * 0.055,
-        bodyColor
-    );
-
-    // Hands
-    drawHands(handL, handR, s);
-
-    // Head
-    drawFace(s);
-
-    ctx.restore();
-}
-
-
-/* =========================================================
-   21. HAND DETAILS
-========================================================= */
-
-function drawHands(
-    left,
-    right,
-    s
-) {
-
-    const hands = [left, right];
-
-    hands.forEach(hand => {
-
-        drawCircle(
-            hand.x,
-            hand.y,
-            s * 0.027,
-            "#f7f5ff"
-        );
-
-
-        const direction =
-            hand.x < 0 ? -1 : 1;
-
-
-        for (let i = 0; i < 3; i++) {
-
-            const offset =
-                (i - 1) * s * 0.014;
-
-
-            drawLine(
-                hand.x + offset,
-                hand.y + s * 0.008,
-                hand.x + offset + direction * s * 0.014,
-                hand.y + s * 0.035,
-                s * 0.010,
-                "#f7f5ff"
-            );
-
-        }
-
-    });
-
-}
-
-
-/* =========================================================
-   22. DODGE ANIMATION SYSTEM
-========================================================= */
-
-
-function dodge(type, direction = 1) {
-
-    if (state.defeated) return;
-
-    player.reaction = type;
-    player.reactionTime = 0;
-    player.reactionDuration = CONFIG.dodgeDuration;
-
-    player.dodgeCount++;
-
-    player.rotation = 0;
-    player.lean = 0;
-    player.duck = 0;
-    player.twist = 0;
-    player.jump = 0;
-    player.flip = 0;
-
-    player.waistShift = 0;
-    player.hipTilt = 0;
-    player.spineBend = 0;
-
-    player.leftArm = 0;
-    player.rightArm = 0;
-    player.leftLeg = 0;
-    player.rightLeg = 0;
-
-    switch (type) {
-
-        case "side":
-
-            player.waistShift = direction * 0.65;
-            player.lean = -direction * 0.55;
-            player.hipTilt = direction * 0.8;
-            player.spineBend = -direction * 0.65;
-
-            player.leftArm = -direction * 0.65;
-            player.rightArm = direction * 0.45;
-
-            player.headTilt = -direction * 0.14;
-
-            break;
-
-        case "leg-left":
-
-            player.waistShift = direction * 0.25;
-            player.hipTilt = 0.5;
-            player.leftLeg = 0.95;
-
-            player.rightArm = -0.65;
-            player.leftArm = 0.35;
-
-            break;
-
-        case "leg-right":
-
-            player.waistShift = -direction * 0.25;
-            player.hipTilt = -0.5;
-            player.rightLeg = 0.95;
-
-            player.leftArm = -0.65;
-            player.rightArm = 0.35;
-
-            break;
-
-        case "backbend":
-
-            player.spineBend = -direction * 1.2;
-            player.lean = -direction * 0.7;
-            player.hipTilt = direction * 0.7;
-
-            player.leftArm = -0.8;
-            player.rightArm = 0.8;
-
-            break;
-
-        case "forward":
-
-            player.spineBend = direction * 0.9;
-            player.lean = direction * 0.55;
-            player.duck = 0.25;
-
-            player.leftArm = 0.7;
-            player.rightArm = -0.5;
-
-            break;
-
-        case "duck":
-
-            player.duck = 0.75;
-            player.waistShift = direction * 0.18;
-            player.spineBend = 0.45;
-
-            player.leftArm = -0.4;
-            player.rightArm = 0.4;
-
-            break;
-
-        case "jump":
-
-            player.jump = Math.min(WIDTH, HEIGHT) * 0.23;
-
-            player.leftLeg = 0.65;
-            player.rightLeg = 0.95;
-
-            player.leftArm = -0.8;
-            player.rightArm = 0.8;
-
-            player.hipTilt = 0.5;
-
-            break;
-
-        case "twist":
-
-            player.twist = direction * 0.9;
-            player.rotation = direction * 0.22;
-            player.waistShift = -direction * 0.35;
-            player.spineBend = direction * 0.7;
-
-            player.leftArm = -0.8;
-            player.rightArm = 0.8;
-
-            break;
-
-        case "flip":
-
-            player.flip = 1;
-            player.rotation = direction * 0.4;
-            player.jump = Math.min(WIDTH, HEIGHT) * 0.20;
-
-            player.leftLeg = 0.8;
-            player.rightLeg = 0.8;
-
-            player.leftArm = -1;
-            player.rightArm = 1;
-
-            break;
-    }
-
-    moodLabel.textContent = "DODGING";
-
-    updateCharacterExpression();
-}
-
-
-
-/* =========================================================
-   23. REACTION CHOICE
-========================================================= */
-
-
-function chooseDodge(projectile) {
-
-    const dx = projectile.vx;
-    const dy = projectile.vy;
-
-    const horizontal = Math.abs(dx);
-    const vertical = Math.abs(dy);
-
-    const direction = dx >= 0 ? -1 : 1;
-
-    const roll = Math.random();
-
-    if (vertical > horizontal * 1.35) {
-
-        if (roll < 0.35) {
-            dodge("duck", direction);
-        } else if (roll < 0.70) {
-            dodge("jump", direction);
-        } else {
-            dodge("side", direction);
-        }
-
-        return;
-    }
-
-    const choices = [
-        "side",
-        "side",
-        "leg-left",
-        "leg-right",
-        "twist",
-        "backbend",
-        "forward",
-        "duck"
-    ];
-
-    if (roll < 0.07) {
-        dodge("flip", direction);
-    } else {
-        dodge(randomChoice(choices), direction);
-    }
-}
-
-
-
-/* =========================================================
-   24. UPDATE CHARACTER
-========================================================= */
-
-function updateCharacter(dt) {
-
-    player.blink += dt;
-    player.breathing += dt;
-    player.idleTimer += dt;
-    player.expressionTimer += dt;
-
-    if (player.blink > random(3.0, 4.8)) {
-        player.blink = 0;
-    }
-
-    if (state.defeated) {
-        player.faintTime += dt;
-
-        player.faintRotation = lerp(
-            player.faintRotation,
-            Math.PI / 2,
-            dt * 3
-        );
-
-        return;
-    }
-
-    if (player.reaction === "none") {
-
-        const breathing = Math.sin(gameTime * 2.2);
-
-        player.lean = lerp(
-            player.lean,
-            breathing * 0.025,
-            dt * 3
-        );
-
-        player.waistShift = lerp(
-            player.waistShift,
-            Math.sin(gameTime * 1.3) * 0.025,
-            dt * 3
-        );
-
-        player.spineBend = lerp(
-            player.spineBend,
-            Math.sin(gameTime * 1.7) * 0.025,
-            dt * 3
-        );
-
-        player.hipTilt = lerp(
-            player.hipTilt,
-            0,
-            dt * 3
-        );
-
-        player.leftArm = lerp(
-            player.leftArm,
-            Math.sin(gameTime * 1.7) * 0.035,
-            dt * 3
-        );
-
-        player.rightArm = lerp(
-            player.rightArm,
-            -Math.sin(gameTime * 1.7) * 0.035,
-            dt * 3
-        );
-
-        player.leftLeg = lerp(player.leftLeg, 0, dt * 3);
-        player.rightLeg = lerp(player.rightLeg, 0, dt * 3);
-
-        player.rotation = lerp(player.rotation, 0, dt * 3);
-        player.twist = lerp(player.twist, 0, dt * 3);
-        player.duck = lerp(player.duck, 0, dt * 3);
-        player.jump = lerp(player.jump, 0, dt * 4);
-
-        player.headTilt = lerp(
-            player.headTilt,
-            Math.sin(gameTime) * 0.025,
-            dt * 2
-        );
-
-        if (player.idleTimer > 8) {
-            performIdleAction();
-            player.idleTimer = 0;
-        }
-
-        return;
-    }
-
-    player.reactionTime += dt;
-
-    const progress =
-        player.reactionTime / player.reactionDuration;
-
-    if (progress >= 1) {
-        resetReaction();
-        return;
-    }
-
-    // Smooth recovery with natural follow-through
-    if (progress > 0.40) {
-
-        const recovery = dt * 4.5;
-
-        player.lean = lerp(player.lean, 0, recovery);
-        player.waistShift = lerp(player.waistShift, 0, recovery);
-        player.hipTilt = lerp(player.hipTilt, 0, recovery);
-        player.spineBend = lerp(player.spineBend, 0, recovery);
-
-        player.rotation = lerp(player.rotation, 0, recovery);
-        player.twist = lerp(player.twist, 0, recovery);
-        player.duck = lerp(player.duck, 0, recovery);
-        player.jump = lerp(player.jump, 0, recovery);
-
-        player.leftArm = lerp(player.leftArm, 0, recovery);
-        player.rightArm = lerp(player.rightArm, 0, recovery);
-
-        player.leftLeg = lerp(player.leftLeg, 0, recovery);
-        player.rightLeg = lerp(player.rightLeg, 0, recovery);
-
-        player.headTilt = lerp(player.headTilt, 0, recovery);
-    }
-}
-
-
-/* =========================================================
-   25. RESET REACTION
-========================================================= */
-
-function resetReaction() {
-
-    player.reaction = "none";
-    player.reactionTime = 0;
-
-    player.rotation = 0;
-    player.lean = 0;
-    player.duck = 0;
-    player.twist = 0;
-    player.jump = 0;
-    player.flip = 0;
-
-    player.waistShift = 0;
-    player.hipTilt = 0;
-    player.spineBend = 0;
-
-    player.headTilt = 0;
-
-    player.leftArm = 0;
-    player.rightArm = 0;
-    player.leftLeg = 0;
-    player.rightLeg = 0;
-
-    player.eyeExpression = "normal";
-    player.mouthExpression = "smile";
-
-    moodLabel.textContent = "UNBOTHERED";
-}
-
-
-/* =========================================================
-   26. IDLE ACTIONS
-========================================================= */
-
-function performIdleAction() {
-
-    const action = randomChoice([
-        "look",
-        "stretch",
-        "smirk",
-        "wave"
-    ]);
-
-
-    if (action === "look") {
-
-        player.headTilt = 0.15;
-
-        say("Hmm...");
-
-    }
-
-
-    if (action === "stretch") {
-
-        player.leftArm = -0.7;
-
-        player.rightArm = 0.7;
-
-        say("Stretch break.");
-
-    }
-
-
-    if (action === "smirk") {
-
-        player.eyeExpression = "normal";
-
-        player.mouthExpression = "smile";
-
-        say("Still unbeatable.");
-
-    }
-
-
-    if (action === "wave") {
-
-        player.rightArm = -0.8;
-
-        say("Hello there.");
-
-    }
-
-}
-
-
-/* =========================================================
-   27. CHARACTER EXPRESSIONS
-========================================================= */
-
-function updateCharacterExpression() {
-
-    player.expressionTimer = 0;
-
-}
-
-
-/* =========================================================
-   28. DIALOGUE SYSTEM
-========================================================= */
-
-let dialogueTimer = null;
-
-
-function say(text) {
-
-    dialogue.textContent = text;
-
-    dialogue.classList.add("show");
-
-    clearTimeout(dialogueTimer);
-
-
-    dialogueTimer = setTimeout(() => {
-
-        dialogue.classList.remove("show");
-
-    }, 1200);
-
-}
-
-
-function randomChoice(array) {
-
-    return array[
-        Math.floor(Math.random() * array.length)
-    ];
-
-}
-
-
-/* =========================================================
-   29. OBJECT DEFINITIONS
-========================================================= */
-
-const OBJECTS = {
-
-    camera: {
-        emoji: "📷",
-        name: "Camera",
-        size: 28
-    },
-   
-    notebook: {
-        emoji: "📓",
-        name: "Notebook",
-        size: 27
-
-    },
-   axe: {
-        emoji: "🪓",
-        name: "Axe",
-        size: 30
-    },
-   yoyo: {
-        emoji: "🪀",
-        name: "Yoyo",
-        size: 27
-    },
-    drum: {
-        emoji: "🥁",
-        name: "Drum",
-        size: 30
-    },
-
-    tomato: {
-        emoji: "🍅",
-        name: "Tomato",
-        size: 28
-    },
-   candy: {
-        emoji: "🍬",
-        name: "Candy",
-        size: 28
-    }
-
-};
-
-
-/* =========================================================
-   30. PROJECTILE CREATION
-========================================================= */
-
-function createProjectile(
-    kind,
-    startX,
-    startY,
-    targetX,
-    targetY
-) {
-
-    if (state.defeated) return;
-
-
-    if (state.objects.length >= CONFIG.maxObjects) {
-
-        state.objects.shift();
-
-    }
-
-
-    const dx = targetX - startX;
-
-    const dy = targetY - startY;
-
-    const length =
-        Math.hypot(dx, dy) || 1;
-
-
-    const speed =
-        kind === "candy"
-            ? CONFIG.objectSpeed * 0.95
-            : CONFIG.objectSpeed;
-
-
-    const projectile = {
-
-       dirX: dx / length,
-       
-       dirY: dy / length,
-       
-       speed: speed,
-       
-       baseSpeed: speed,
-
-        kind,
-
-        x: startX,
-
-        y: startY,
-
-        startX,
-
-        startY,
-
-        targetX,
-
-        targetY,
-
-        vx: dx / length * speed,
-
-        vy: dy / length * speed,
-
-        angle: Math.atan2(dy, dx),
-
-        rotationSpeed: random(-5, 5),
-
-        rotation: random(-1, 1),
-
-        radius: OBJECTS[kind].size,
-
-        active: true,
-
-        dodged: false,
-
-        life: 4,
-
-        trail: []
-
-    };
-
-
-    state.objects.push(projectile);
-
-
-    state.throws++;
-
-
-    throwCounter.textContent =
-        "THROWS: " + state.throws;
-
-
-    if (kind !== "candy") {
-
-        registerSequence(kind);
-
-    }
-
-
-    return projectile;
-
-}
-
-
-
-/* =========================================================
-   31-32. CLICK / TAP TO THROW
-========================================================= */
-
-let nextThrowSide = 1;
-
-function launchInventoryItem(kind) {
-
-    if (state.defeated) return;
-
-    if (!OBJECTS[kind]) return;
-
-    const targetX = WIDTH * player.x;
-
-    const targetY =
-        HEIGHT * player.ground -
-        Math.min(WIDTH, HEIGHT) * 0.36;
-
-    const startX =
-        nextThrowSide === 1
-            ? WIDTH + 35
-            : -35;
-
-    const startY =
-        targetY + random(-HEIGHT * 0.12, HEIGHT * 0.12);
-
-    nextThrowSide *= -1;
-
-    createProjectile(
-        kind,
-        startX,
-        startY,
-        targetX,
-        targetY
-    );
-}
-
-
-document.querySelectorAll(".inventory-item").forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        const kind = button.dataset.item;
-
-        launchInventoryItem(kind);
-
-    });
-
-});
-
-
-
-/* =========================================================
-   33. PROJECTILE TRAJECTORY
-========================================================= */
-
-
-function updateProjectiles(dt) {
-
-    for (
-        let i = state.objects.length - 1;
-        i >= 0;
-        i--
-    ) {
-
-        const p = state.objects[i];
-
-        p.trail.push({
-            x: p.x,
-            y: p.y
-        });
-
-        if (p.trail.length > 6) {
-            p.trail.shift();
-        }
-
-        const playerX = WIDTH * player.x;
-
-        const playerY =
-            HEIGHT * player.ground -
-            Math.min(WIDTH, HEIGHT) * 0.36;
-
-        const distanceToPlayer = Math.hypot(
-            p.x - playerX,
-            p.y - playerY
-        );
-
-        // Slow down near the character,
-        // then regain speed after passing him.
-        const slowdownDistance =
-            Math.min(WIDTH, HEIGHT) * 0.48;
-
-        const speedFactor = clamp(
-            distanceToPlayer / slowdownDistance,
-            0.32,
-            1
-        );
-
-        p.speed = p.baseSpeed * speedFactor;
-
-        p.vx = p.dirX * p.speed;
-        p.vy = p.dirY * p.speed;
-
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-
-        p.rotation += p.rotationSpeed * dt;
-        p.life -= dt;
-
-        const newDistance = Math.hypot(
-            p.x - playerX,
-            p.y - playerY
-        );
-
-        // Dodge before the object reaches him.
-        if (
-            !p.dodged &&
-            newDistance < Math.min(WIDTH, HEIGHT) * 0.31
-        ) {
-
-            handleProjectileNearPlayer(p);
-
-        }
-
-        // Detect when the object has passed the player.
-        const passedDistance =
-            (p.x - p.targetX) * p.dirX +
-            (p.y - p.targetY) * p.dirY;
-
-        const passedPlayer =
-            passedDistance > p.radius * 1.5;
-
-        if (
-            p.life <= 0 ||
-            (p.dodged && passedPlayer) ||
-            p.x < -150 ||
-            p.x > WIDTH + 150 ||
-            p.y < -150 ||
-            p.y > HEIGHT + 150
-        ) {
-
-            state.objects.splice(i, 1);
-
-        }
-
-    }
-}
-
-
-/* =========================================================
-   34. OBJECT REACTION
-========================================================= */
-
-function handleProjectileNearPlayer(projectile) {
-
-    if (projectile.dodged) return;
-
-
-    projectile.dodged = true;
-
-
-    if (projectile.kind === "candy") {
-
-        defeatCharacter();
-
-        return;
-
-    }
-
-
-    if (state.defeated) return;
-
-
-    chooseDodge(projectile);
-
-
-    createDodgeParticles(
-        WIDTH * player.x,
-        HEIGHT * player.ground -
-        Math.min(WIDTH, HEIGHT) * 0.35
-    );
-
-
-}
-
-
-/* =========================================================
-   35. DRAW PROJECTILES
-========================================================= */
-
-function drawProjectiles() {
-
-    state.objects.forEach(p => {
-
-        ctx.save();
-
-
-        /* TRAIL */
-
-        p.trail.forEach((trail, index) => {
-
-            ctx.globalAlpha =
-                (index / p.trail.length) * 0.18;
-
-
-            drawCircle(
-                trail.x,
-                trail.y,
-                3 + index,
-                "#d7c8ff"
-            );
-
-        });
-
-
-        ctx.globalAlpha = 1;
-
-
-        ctx.translate(
-            p.x,
-            p.y
-        );
-
-
-        ctx.rotate(
-            p.rotation
-        );
-
-
-        ctx.font =
-            `${OBJECTS[p.kind].size}px Arial`;
-
-        ctx.textAlign = "center";
-
-        ctx.textBaseline = "middle";
-
-
-        ctx.shadowColor = "#0009";
-
-        ctx.shadowBlur = 8;
-
-
-        ctx.fillText(
-            OBJECTS[p.kind].emoji,
-            0,
-            0
-        );
-
-
-        ctx.restore();
-
-    });
-
-}
-
-
-/* =========================================================
-   36. DODGE PARTICLES
-========================================================= */
-
-function createDodgeParticles(x, y) {
-
-    for (let i = 0; i < 7; i++) {
-
-        state.particles.push({
-
-            x,
-
-            y,
-
-            vx: random(-60, 60),
-
-            vy: random(-90, 20),
-
-            life: random(0.25, 0.55),
-
-            maxLife: 0.55,
-
-            size: random(2, 5),
-
-            color: "#c4b2ff"
-
-        });
-
-    }
-
-}
-
-
-function updateParticles(dt) {
-
-    for (
-        let i = state.particles.length - 1;
-        i >= 0;
-        i--
-    ) {
-
-        const p = state.particles[i];
-
-
-        p.x += p.vx * dt;
-
-        p.y += p.vy * dt;
-
-
-        p.vy += 120 * dt;
-
-
-        p.life -= dt;
-
-
-        if (p.life <= 0) {
-
-            state.particles.splice(i, 1);
-
-        }
-
-    }
-
-}
-
-
-function drawParticles() {
-
-    state.particles.forEach(p => {
-
-        ctx.globalAlpha =
-            clamp(
-                p.life / p.maxLife,
-                0,
-                1
-            );
-
-
-        drawCircle(
-            p.x,
-            p.y,
-            p.size,
-            p.color
-        );
-
-    });
-
-
-    ctx.globalAlpha = 1;
-
-}
-
-
-/* =========================================================
-   37. CANDY SEQUENCE
-========================================================= */
-
-function registerSequence(kind) {
-
-    const required =
-        CONFIG.candyUnlockSequence;
-
-
-    const expected =
-        required[state.sequence.length];
-
-
-    if (kind === expected) {
-
-        state.sequence.push(kind);
-
-    } else if (kind === required[0]) {
-
-        state.sequence = [kind];
-
-    } else {
-
-        state.sequence = [];
-
-    }
-
-
-    if (
-        state.sequence.length ===
-        required.length
-    ) {
-
-        unlockCandy();
-
-    }
-
-}
-
-
-/* =========================================================
-   38. CANDY UNLOCK
-========================================================= */
-
-function unlockCandy() {
-
-    if (state.candyUnlocked) return;
-
-
-    state.candyUnlocked = true;
-
-
-    candyPanel.classList.remove("hidden");
-
-
-    say("Wait... what is THAT?");
-
-
-    showAchievementToast(
-        "SECRET DISCOVERED",
-        "You found his weakness."
-    );
-
-
-    addShameAchievement(
-        "The Candy Conspiracy",
-        "You discovered the secret sequence."
-    );
-
-}
-
-
-/* =========================================================
-   39. CANDY BUTTON
-========================================================= */
-
-candyButton.addEventListener(
-    "click",
-    () => {
-
-        if (
-            !state.candyUnlocked ||
-            state.defeated
-        ) return;
-
-
-        const startX =
-            WIDTH * 0.5;
-
-        const startY =
-            HEIGHT * 0.94;
-
-
-        createProjectile(
-            "candy",
-            startX,
-            startY,
-            WIDTH * player.x,
-            HEIGHT * player.ground -
-            Math.min(WIDTH, HEIGHT) * 0.36
-        );
-
-
-        say("You... wouldn't dare.");
-
-    }
-);
-
-
-/* =========================================================
-   40. DEFEAT CHARACTER
-========================================================= */
-
-function defeatCharacter() {
-
-    if (state.defeated) return;
-
-
-    state.defeated = true;
-
-
-    player.mode = "faint";
-
-    player.reaction = "none";
-
-    player.eyeExpression = "surprised";
-
-    player.mouthExpression = "surprised";
-
-
-    moodLabel.textContent =
-        "UNBELIEVABLE";
-
-
-    say("...");
-
-
-    addFameAchievement();
-
-
-    setTimeout(() => {
-
-        faintOverlay.classList.add("show");
-
-    }, 900);
-
-}
-
-
-/* =========================================================
-   41. FAINTED CHARACTER
-========================================================= */
-
-function drawFaintedCharacter() {
-
-    const s =
-        Math.min(WIDTH, HEIGHT) * 0.31;
-
-
-    const x =
-        WIDTH * player.x;
-
-
-    const ground =
-        HEIGHT * player.ground;
-
-
-    const progress =
-        clamp(
-            player.faintTime / 1.2,
-            0,
-            1
-        );
-
-
-    const rotation =
-        easeOut(progress) *
-        Math.PI / 2;
-
-
-    ctx.save();
-
-
-    ctx.translate(
-        x,
-        ground
-    );
-
-
-    ctx.rotate(rotation);
-
-
-    ctx.strokeStyle = "#f5f4ff";
-
-    ctx.lineWidth = s * 0.07;
-
-    ctx.lineCap = "round";
-
-
-    /* BODY LYING DOWN */
-
-    drawLine(
-        0,
-        -s * 0.3,
-        s * 0.42,
-        -s * 0.3,
-        s * 0.075,
-        "#f5f4ff"
-    );
-
-
-    /* ARMS */
-
-    drawLine(
-        0,
-        -s * 0.3,
-        -s * 0.15,
-        -s * 0.52,
-        s * 0.045,
-        "#f5f4ff"
-    );
-
-
-    drawLine(
-        0,
-        -s * 0.3,
-        -s * 0.15,
-        -s * 0.08,
-        s * 0.045,
-        "#f5f4ff"
-    );
-
-
-    /* LEGS */
-
-    drawLine(
-        s * 0.42,
-        -s * 0.3,
-        s * 0.58,
-        -s * 0.12,
-        s * 0.055,
-        "#f5f4ff"
-    );
-
-
-    drawLine(
-        s * 0.42,
-        -s * 0.3,
-        s * 0.62,
-        -s * 0.42,
-        s * 0.055,
-        "#f5f4ff"
-    );
-
-
-    /* HEAD */
-
-    drawCircle(
-        -s * 0.14,
-        -s * 0.30,
-        s * 0.14,
-        "#f5f4ff"
-    );
-
-
-    /* X EYES */
-
-    drawLine(
-        -s * 0.19,
-        -s * 0.33,
-        -s * 0.15,
-        -s * 0.29,
-        s * 0.015,
-        "#25213a"
-    );
-
-
-    drawLine(
-        -s * 0.15,
-        -s * 0.33,
-        -s * 0.19,
-        -s * 0.29,
-        s * 0.015,
-        "#25213a"
-    );
-
-
-    drawLine(
-        -s * 0.10,
-        -s * 0.33,
-        -s * 0.06,
-        -s * 0.29,
-        s * 0.015,
-        "#25213a"
-    );
-
-
-    drawLine(
-        -s * 0.06,
-        -s * 0.33,
-        -s * 0.10,
-        -s * 0.29,
-        s * 0.015,
-        "#25213a"
-    );
-
-
-    ctx.restore();
-
-
-    /* SPINNING STARS */
-
-    ctx.save();
-
-    ctx.translate(
-        x,
-        ground - s * 0.75
-    );
-
-
-    for (let i = 0; i < 3; i++) {
-
-        const a =
-            gameTime * 2 +
-            i * Math.PI * 2 / 3;
-
-
-        drawCircle(
-            Math.cos(a) * s * 0.25,
-            Math.sin(a) * s * 0.12,
-            4,
-            "#e9d2ff"
-        );
-
-    }
-
-
-    ctx.restore();
-
-}
-
-
-/* =========================================================
-   42. ACHIEVEMENTS
-========================================================= */
-
-function saveAchievements() {
-
-    try {
-
-        localStorage.setItem(
-            "unbeatable_achievements",
-            JSON.stringify(state.achievements)
-        );
-
-    } catch (error) {
-
-        console.warn(
-            "Achievement storage unavailable."
-        );
-
-    }
-
-}
-
-
-function loadAchievements() {
-
-    try {
-
-        const saved =
-            localStorage.getItem(
-                "unbeatable_achievements"
-            );
-
-
-        if (saved) {
-
-            const data = JSON.parse(saved);
-
-
-            if (Array.isArray(data.shame)) {
-
-                state.achievements.shame =
-                    data.shame;
-
-            }
-
-
-            if (Array.isArray(data.fame)) {
-
-                state.achievements.fame =
-                    data.fame;
-
-            }
-
-        }
-
-    } catch (error) {
-
-        console.warn(
-            "Could not load achievements."
-        );
-
-    }
-
-}
-
-
-function addShameAchievement(
-    title,
-    description
-) {
-
-    const exists =
-        state.achievements.shame.some(
-            a => a.title === title
-        );
-
-
-    if (exists) return;
-
-
-    const achievement = {
-
-        title,
-
-        description,
-
-        date: new Date().toLocaleDateString()
-
-    };
-
-
-    state.achievements.shame.push(
-        achievement
-    );
-
-
-    saveAchievements();
-
-    showAchievementToast(
-        title,
-        description
-    );
-
-
-    renderAchievements();
-
-}
-
-
-function addFameAchievement() {
-
-    if (state.achievements.fame.length > 0) {
-
-        return;
-
-    }
-
-
-    const achievement = {
-
-        title: "THE UNBEATABLE ONE HAS FALLEN",
-
-        description:
-            "You defeated him using his only weakness.",
-
-        date: new Date().toLocaleDateString()
-
-    };
-
-
-    state.achievements.fame.push(
-        achievement
-    );
-
-
-    saveAchievements();
-
-
-    showAchievementToast(
-        achievement.title,
-        achievement.description
-    );
-
-
-    renderAchievements();
-
-}
-
-
-/* =========================================================
-   43. ACHIEVEMENT TOAST
-========================================================= */
-
-let toastTimer = null;
-
-
-function showAchievementToast(
-    title,
-    description
-) {
-
-    toastTitle.textContent = title;
-
-    toastDescription.textContent =
-        description;
-
-
-    toast.classList.add("show");
-
-
-    clearTimeout(toastTimer);
-
-
-    toastTimer = setTimeout(() => {
-
-        toast.classList.remove("show");
-
-    }, 3500);
-
-}
-
-
-/* =========================================================
-   44. RENDER ACHIEVEMENTS
-========================================================= */
-
-function renderAchievements() {
-
-    shameList.innerHTML = "";
-
-    fameList.innerHTML = "";
-
-
-    if (
-        state.achievements.shame.length === 0
-    ) {
-
-        shameList.innerHTML =
-            '<div class="achievement-entry">Nothing embarrassing... yet.</div>';
-
-    }
-
-
-    if (
-        state.achievements.fame.length === 0
-    ) {
-
-        fameList.innerHTML =
-            '<div class="achievement-entry">The legend remains undefeated.</div>';
-
-    }
-
-
-    state.achievements.shame.forEach(a => {
-
-        const entry =
-            document.createElement("div");
-
-
-        entry.className =
-            "achievement-entry";
-
-
-        entry.textContent =
-            "💀 " +
-            a.title +
-            " — " +
-            a.description;
-
-
-        shameList.appendChild(entry);
-
-    });
-
-
-    state.achievements.fame.forEach(a => {
-
-        const entry =
-            document.createElement("div");
-
-
-        entry.className =
-            "achievement-entry";
-
-
-        entry.textContent =
-            "👑 " +
-            a.title +
-            " — " +
-            a.description;
-
-
-        fameList.appendChild(entry);
-
-    });
-
-}
-
-
-/* =========================================================
-   45. ACHIEVEMENT MODAL
-========================================================= */
-
-achievementButton.addEventListener(
-    "click",
-    () => {
-
-        renderAchievements();
-
-        achievementModal.classList.remove("hidden");
-
-    }
-);
-
-
-closeAchievements.addEventListener(
-    "click",
-    () => {
-
-        achievementModal.classList.add("hidden");
-
-    }
-);
-
-
-achievementModal.addEventListener(
-    "click",
-    event => {
-
-        if (
-            event.target === achievementModal
-        ) {
-
-            achievementModal.classList.add("hidden");
-
-        }
-
-    }
-);
-
-
-/* =========================================================
-   46. REPLAY SYSTEM
-========================================================= */
-
-replayButton.addEventListener(
-    "click",
-    restartGame
-);
-
-
-function restartGame() {
-
-    state.defeated = false;
-
-    state.running = true;
-
-
-    state.objects = [];
-
-    state.particles = [];
-
-
-    state.sequence = [];
-
-
-    player.x = CONFIG.playerCenter;
-
-    player.mode = "idle";
-
-    player.faintTime = 0;
-
-    player.faintRotation = 0;
-
-    resetReaction();
-
-
-    faintOverlay.classList.remove("show");
-
-
-    moodLabel.textContent =
-        "UNBOTHERED";
-
-
-    say("Round two. Try harder.");
-
-}
-
-
-/* =========================================================
-   47. BACKGROUND AND CHARACTER RENDERING
-========================================================= */
-
-function render() {
-
-    ctx.clearRect(
-        0,
-        0,
-        WIDTH,
-        HEIGHT
-    );
-
-
-    drawBackground();
-
-
-    drawParticles();
-
-
-    drawProjectiles();
-
-
-    drawCharacter();
-
-
-    /* VIGNETTE */
-
-    const gradient =
-        ctx.createRadialGradient(
-            WIDTH / 2,
-            HEIGHT / 2,
-            HEIGHT * 0.2,
-            WIDTH / 2,
-            HEIGHT / 2,
-            WIDTH * 0.8
-        );
-
-
-    gradient.addColorStop(
-        0,
-        "transparent"
-    );
-
-
-    gradient.addColorStop(
-        1,
-        "#05061466"
-    );
-
-
-    ctx.fillStyle = gradient;
-
-
-    ctx.fillRect(
-        0,
-        0,
-        WIDTH,
-        HEIGHT
-    );
-
-}
-
-
-/* =========================================================
-   48. MAIN UPDATE
-========================================================= */
-
-function update(dt) {
-
-    gameTime += dt;
-
-
-    updateCharacter(dt);
-
-
-    updateProjectiles(dt);
-
-
-    updateParticles(dt);
-
-}
-
-
-/* =========================================================
-   49. MAIN GAME LOOP
-========================================================= */
-
-function gameLoop(timestamp) {
-
-    if (!state.running) return;
-
+  function loop(now) {
 
     const dt = Math.min(
-        (timestamp - lastFrame) / 1000 || 0,
-        0.033
+      .033,
+      (now - last) / 1000 || 0
     );
 
+    last = now;
 
-    lastFrame = timestamp;
-
-
-    update(dt);
-
+    if (started && !defeated) {
+      update(dt);
+    }
 
     render();
 
+    requestAnimationFrame(loop);
+  }
 
-    animationFrame =
-        requestAnimationFrame(gameLoop);
+  requestAnimationFrame(loop);
 
-}
-
-
-/* =========================================================
-   50. INITIALIZATION
-========================================================= */
-
-function initializeGame() {
-
-    resizeCanvas();
-
-
-    loadAchievements();
-
-
-    renderAchievements();
-
-
-    if (state.candyUnlocked) {
-
-        candyPanel.classList.remove("hidden");
-
-    }
-
-
-    player.x =
-        CONFIG.playerCenter;
-
-
-    player.ground =
-        CONFIG.playerGround;
-
-
-    player.mode =
-        "idle";
-
-
-    moodLabel.textContent =
-        "UNBOTHERED";
-
-
-    say("Let's see what you've got.");
-
-
-    lastFrame =
-        performance.now();
-
-
-    requestAnimationFrame(gameLoop);
-
-}
-
-
-/* =========================================================
-   51. START GAME
-========================================================= */
-
-initializeGame();
-
+  updateInventory();
+  renderAchievements();
 
 })();
