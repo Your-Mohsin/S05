@@ -102,5 +102,13 @@
 .target-name span{color:#f0f4dc!important}
 @media(max-width:620px){.arena .plant{left:3%!important;bottom:18%!important;transform:scale(.8)!important;transform-origin:bottom left!important}}
 
+#hint {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.inventory-item.dimmed {
+  opacity: 0.35;
+}
 
 
