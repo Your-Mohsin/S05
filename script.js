@@ -10,19 +10,12 @@
   const hint = $('hint');
   const toast = $('toast');
 
-  const items = ['camera', 'axe', 'notebook', 'drum', 'yoyo', 'candy'];
-
-  const icons = {
-    chair: '🪑',
-    axe: '🪓',
-    notebook: '📓',
-    donut: '🍩',
-    yarn: '🧶',
-    tomato: '🍅',
-    candy: '🍬'
+  // Secret sequence: first letters spell C-A-N-D-Y
+  const recipe = ['chair', 'axe', 'notebook', 'donut', 'yarn'];
+  const fallbackIcons = {
+    chair: '🪑', axe: '🪓', notebook: '📓', donut: '🍩',
+    yarn: '🧶', tomato: '🍅', candy: '🍬'
   };
-
-  const recipe = ['camera', 'axe', 'notebook', 'drum', 'yoyo'];
 
   const lines = [
     'Too slow.',
@@ -35,11 +28,11 @@
   ];
 
   const achievementData = [
-    ['📷', 'First Impression', 'You threw the camera. Bold choice.'],
+    ['🪑', 'Take A Seat', 'You threw a chair. Rude.'],
     ['🪓', 'Overreacting', 'You brought an axe to a dodge contest.'],
     ['📓', 'Academic Weapon', 'The notebook has been deployed.'],
-    ['🥁', 'Making Noise', 'You tried to solve it with percussion.'],
-    ['🪀', 'String Theory', 'The yoyo joined the chaos.'],
+    ['🍩', 'Glazed And Confused', 'You wasted a perfectly good donut.'],
+    ['🧶', 'String Theory', 'The yarn joined the chaos.'],
     ['🍬', 'Hall of Fame', 'You discovered the one thing he cannot dodge.']
   ];
 
@@ -129,56 +122,55 @@
     `).join('');
   }
 
+  // The locked button is the candy; every other item is known by its label
+  const candyButton =
+    document.querySelector('.item[data-item="candy"]') ||
+    document.querySelector('.item.locked');
+
+  const itemName = btn => btn === candyButton
+    ? 'candy'
+    : (btn.querySelector('b').textContent || btn.dataset.item).trim().toLowerCase();
+
   function updateInventory() {
-    document.querySelectorAll('.item').forEach(btn => {
-      const id = btn.dataset.item;
+    const open = recipeStep >= recipe.length;
 
-      btn.classList.toggle(
-        'used',
-        recipe.includes(id) && recipe.indexOf(id) < recipeStep
-      );
+    // No progress markers: nothing changes until the candy itself opens
+    document.querySelectorAll('.item').forEach(btn => btn.classList.remove('used'));
+    document.querySelectorAll('.seq-dots i').forEach(dot => dot.classList.remove('done'));
 
-      if (id === 'candy') {
-        const open = recipeStep >= 5;
-
-        btn.disabled = !open;
-        btn.classList.toggle('locked', !open);
-        btn.classList.toggle('unlocked', open);
-
-        btn.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
-        btn.querySelector('b').textContent = open ? 'Candy' : '???';
-        btn.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
-      }
-    });
-
-    document.querySelectorAll('.seq-dots i').forEach((dot, i) => {
-      dot.classList.toggle('done', i < recipeStep);
-    });
+    candyButton.disabled = !open;
+    candyButton.classList.toggle('locked', !open);
+    candyButton.classList.toggle('unlocked', open);
+    candyButton.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
+    candyButton.querySelector('b').textContent = open ? 'Candy' : '???';
+    candyButton.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
   }
 
-  function throwItem(id) {
+  function throwItem(btn) {
+    const id = itemName(btn);
+
     if (!started || defeated) return;
-    if (id === 'candy' && recipeStep < 5) return;
+    if (id === 'candy' && recipeStep < recipe.length) return;
 
-    const index = items.indexOf(id);
+    const icon = id === 'candy'
+      ? '🍬'
+      : btn.querySelector('.item-icon').textContent.trim() || fallbackIcons[id] || '📦';
 
-    if (id !== 'candy') {
-      if (recipeStep < 5 && id === recipe[recipeStep]) {
-        recipeStep++;
+    if (id === 'candy') {
+      recipe.forEach((_, i) => achievements.add(i));
+      unlockAch(5);
+    } else {
+      // Must be tapped back to back; once open, it stays open
+      if (recipeStep < recipe.length) {
+        if (id === recipe[recipeStep]) recipeStep++;
+        else recipeStep = id === recipe[0] ? 1 : 0;
 
-        unlockAch(index);
-        updateInventory();
+        if (recipeStep === recipe.length) updateInventory();
+      }
 
-        if (recipeStep === 5) {
-          showSpeech('Wait... is that a can... nvm.', 2500);
-          showToast('✨ SECRET UNLOCKED · CANDY');
-          hint.textContent = 'Something sweet might finally work.';
-        }
-      } else {
+      if (Math.random() < 0.4) {
         showSpeech(lines[Math.floor(Math.random() * lines.length)]);
       }
-    } else {
-      unlockAch(5);
     }
 
     const startX = W * 0.5;
@@ -195,6 +187,8 @@
 
     throws.push({
       id,
+      icon,
+      drift: Math.random() < 0.5 ? -1 : 1,
       x: startX,
       y: startY,
       sx: startX,
@@ -209,13 +203,10 @@
       hit: false
     });
 
-    if (id !== 'candy' && Math.random() < 0.16) {
-      showSpeech(lines[Math.floor(Math.random() * lines.length)]);
-    }
   }
 
   document.querySelectorAll('.item').forEach(btn => {
-    btn.addEventListener('click', () => throwItem(btn.dataset.item));
+    btn.addEventListener('click', () => throwItem(btn));
   });
 
   $('startBtn').addEventListener('click', () => {
@@ -304,7 +295,16 @@
         dodge(o);
       }
 
-      if (t >= 1) {
+      if (o.id !== 'candy' && o.t > 1) {
+        const u = o.t - 1;
+        o.x = o.tx + o.drift * u * W * 0.45;
+        o.y = o.ty + u * H * 0.4;
+        o.fade = Math.max(0, 1 - u / 0.4);
+        if (u >= 0.4) o.hit = true;
+        continue;
+      }
+
+      if (t >= 1 && o.id === 'candy') {
         o.hit = true;
 
         if (o.id === 'candy') {
@@ -320,8 +320,6 @@
           setTimeout(() => {
             if (defeated) $('faintOverlay').classList.remove('hidden');
           }, 1050);
-        } else {
-          burst(o.tx, o.ty);
         }
       }
     }
@@ -518,7 +516,7 @@
   // Spring-driven skeleton: each dodge only sets timed targets, the springs
   // supply acceleration, overlap, follow-through and recovery.
 
-  const INK = '#20263b', INK_FAR = '#3a4466', RIM = 'rgba(245,249,255,0.9)';
+  const INK = '#20263b';
 
   const IDLE = {
     hx: 0, hy: 0, jump: 0, lean: 0, curve: 0, tilt: 0, twist: 0, pitch: 0,
@@ -799,15 +797,13 @@
     pts.push(c);
 
     ctx.lineCap = 'round';
-    for (const [stroke, extra] of [[RIM, 2.4], [color, 0]]) {
-      ctx.strokeStyle = stroke;
-      for (let i = 1; i < pts.length; i++) {
-        ctx.lineWidth = w1 + (w2 - w1) * (i / (pts.length - 1)) + extra;
-        ctx.beginPath();
-        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
-        ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.stroke();
-      }
+    ctx.strokeStyle = color;
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineWidth = w1 + (w2 - w1) * (i / (pts.length - 1));
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
     }
   }
 
@@ -840,10 +836,7 @@
     ctx.translate(sk.head.x, sk.head.y);
     ctx.rotate(sk.headAngle);
 
-    ctx.shadowColor = '#b9d9ff';
-    ctx.shadowBlur = 10;
     oval(0, 0, 13, 14, 0, '#f5f5ff');
-    ctx.shadowBlur = 0;
 
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
@@ -911,9 +904,9 @@
     const back = turned ? sk.armR : sk.armL;
     const front = turned ? sk.armL : sk.armR;
 
-    drawLeg(sk.legL, -1, turned ? INK : INK_FAR);
-    drawLeg(sk.legR, 1, turned ? INK_FAR : INK);
-    drawArm(back, INK_FAR);
+    drawLeg(sk.legL, -1, INK);
+    drawLeg(sk.legR, 1, INK);
+    drawArm(back, INK);
     drawScarf();
     ribbon(sk.hip, sk.mid, sk.chest, 11, 15, INK);
     ribbon(sk.armL.root, sk.chest, sk.armR.root, 7, 7, INK);
@@ -977,13 +970,12 @@
     ctx.translate(o.x, o.y);
     ctx.rotate(o.spin + o.t * 8);
 
-    ctx.font = '20px system-ui';
+    ctx.font = '29px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = o.id === 'candy' ? '#ffd66b' : '#ffffff';
-    ctx.shadowBlur = o.id === 'candy' ? 22 : 10;
-
-    ctx.fillText(icons[o.id], 0, 0);
+    ctx.globalAlpha = o.fade === undefined ? 1 : o.fade;
+    ctx.fillStyle = '#20263b';
+    ctx.fillText(o.icon, 0, 0);
     ctx.restore();
   }
 
