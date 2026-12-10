@@ -1158,7 +1158,7 @@
     ctx.translate(o.x, o.y);
     ctx.rotate(o.spin + o.t * 8);
 
-    ctx.font = '29px system-ui';
+    ctx.font = '20px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalAlpha = o.fade === undefined ? 1 : o.fade;
