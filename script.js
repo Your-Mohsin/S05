@@ -19,12 +19,12 @@
 
   const lines = [
     'Too slow.',
-    'Try again. I’m bored.',
+    'Try again. I’m bored.🥱',
     'Your aim needs medical attention.',
-    'I’m not the problem here.',
+    'I’m not the problem here!!!',
     'You know who to blame.',
-    'Go ask Mohsin how to kill me.',
-    'By the way, Mohsin sent you here. Blame him.'
+    'Go ask Mohsin how to kill me.🙏',
+    'By the way, Mohsin sent you here. Blame him.😡'
   ];
 
   const achievementData = [
