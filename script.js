@@ -14,7 +14,7 @@
   const recipe = ['chair', 'axe', 'notebook', 'donut', 'yarn'];
   const fallbackIcons = {
     chair: '🪑', axe: '🪓', notebook: '📓', donut: '🍩',
-    yarn: '🧶', tomato: '🍅', candy: '🍬'
+    yarn: '🧶', tomato: '🍅', candy: '🍭'
   };
 
   const lines = [
@@ -277,7 +277,7 @@
     candyButton.disabled = !open;
     candyButton.classList.toggle('locked', !open);
     candyButton.classList.toggle('unlocked', open);
-    candyButton.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
+    candyButton.querySelector('.item-icon').textContent = open ? '' : '🔒';
     candyButton.querySelector('b').textContent = open ? 'Candy' : '???';
     candyButton.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
   }
