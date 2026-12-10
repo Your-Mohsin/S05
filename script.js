@@ -33,7 +33,7 @@
     ['🤦', 'Bro Can’t Aim', '50 objects missed.'],
     ['⚡', 'No Breaks', '10 objects thrown non-stop.'],
     ['😤', 'Anger Issues', '20 objects thrown non-stop.'],
-    ['🍬', 'VICTORY', 'You defeated him with the secret candy.']
+    ['🍭', 'VICTORY', 'You defeated him with the secret candy.']
   ];
 
   // Progress for the Hall of Shame
@@ -289,7 +289,7 @@
     if (id === 'candy' && recipeStep < recipe.length) return;
 
     const icon = id === 'candy'
-      ? '🍬'
+      ? '🍭'
       : btn.querySelector('.item-icon').textContent.trim() || fallbackIcons[id] || '📦';
 
     if (id !== 'candy') {
