@@ -33,7 +33,7 @@
     ['🤦', 'Bro Can’t Aim', '50 objects missed.'],
     ['⚡', 'No Breaks', '10 objects thrown non-stop.'],
     ['😤', 'Anger Issues', '20 objects thrown non-stop.'],
-    ['🍬', 'Candy', 'You defeated him with the secret candy.']
+    ['🍬', 'VICTORY', 'You defeated him with the secret candy.']
   ];
 
   // Progress for the Hall of Shame
