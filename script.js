@@ -13,7 +13,7 @@
   const items = ['camera', 'axe', 'notebook', 'drum', 'yoyo', 'candy'];
 
   const icons = {
-    camera: '📷',
+    chair: '🪑',
     axe: '🪓',
     notebook: '📓',
     drum: '🥁',
