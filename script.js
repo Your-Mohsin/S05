@@ -79,6 +79,81 @@
   new ResizeObserver(resize).observe(canvas);
   resize();
 
+  // ---------- SOUND (made in code, no audio files needed) ----------
+  let audio = null;
+  let noise = null;
+
+  // Browsers allow audio only after a tap, so this runs from click handlers
+  function initAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+
+    if (!audio) {
+      audio = new Ctx();
+      noise = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+
+    if (audio.state === 'suspended') audio.resume();
+  }
+
+  function fadeGain(volume, start, length) {
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    g.connect(audio.destination);
+    return g;
+  }
+
+  function tone(type, from, to, length, volume, delay = 0) {
+    if (!audio) return;
+    const start = audio.currentTime + delay;
+    const osc = audio.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + length);
+    osc.connect(fadeGain(volume, start, length));
+    osc.start(start);
+    osc.stop(start + length);
+  }
+
+  function whoosh(from, to, length, volume) {
+    if (!audio) return;
+    const start = audio.currentTime;
+    const src = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    src.buffer = noise;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + length);
+    src.connect(filter);
+    filter.connect(fadeGain(volume, start, length));
+    src.start(start);
+    src.stop(start + length);
+  }
+
+  const sfx = {
+    start() {
+      tone('triangle', 440, 660, 0.15, 0.15);
+      tone('triangle', 660, 990, 0.2, 0.15, 0.12);
+    },
+    toss() {
+      whoosh(400, 1600, 0.25, 0.25);
+    },
+    dodge() {
+      const pitch = 0.85 + Math.random() * 0.4;
+      whoosh(2600 * pitch, 600 * pitch, 0.2, 0.35);
+      tone('sine', 320 * pitch, 640 * pitch, 0.12, 0.08);
+    },
+    defeat() {
+      tone('square', 180, 50, 0.25, 0.2);
+      [520, 415, 330, 196].forEach((f, i) =>
+        tone('triangle', f, f * 0.94, 0.3, 0.2, 0.25 + i * 0.2));
+    }
+  };
+
   function showSpeech(message, duration = 1900) {
     speech.textContent = message;
     speech.classList.add('show');
@@ -173,6 +248,9 @@
       }
     }
 
+    initAudio();
+    sfx.toss();
+
     const startX = W * 0.5;
     const startY = H * 0.84;
 
@@ -212,6 +290,9 @@
   $('startBtn').addEventListener('click', () => {
     started = true;
     $('startOverlay').classList.add('hidden');
+
+    initAudio();
+    sfx.start();
 
     showSpeech('I’m not the problem here.', 1800);
     hint.textContent = 'Tap the objects. Watch him dodge.';
@@ -293,6 +374,7 @@
       if (t > 0.62 && !o.dodged && o.id !== 'candy') {
         o.dodged = true;
         dodge(o);
+        sfx.dodge();
       }
 
       if (o.id !== 'candy' && o.t > 1) {
@@ -309,6 +391,7 @@
 
         if (o.id === 'candy') {
           defeated = true;
+          sfx.defeat();
           dude.fall = 0;
 
           burst(o.tx, o.ty);
