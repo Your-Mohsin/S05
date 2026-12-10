@@ -10,19 +10,18 @@
   const hint = $('hint');
   const toast = $('toast');
 
-  const items = ['chair', 'axe', 'notebook', 'donut', 'yarn', 'candy', 'tomato'];
+  const items = ['camera', 'axe', 'notebook', 'drum', 'yoyo', 'candy'];
 
   const icons = {
-    chair: '🪑',
+    camera: '📷',
     axe: '🪓',
     notebook: '📓',
-    donut: '🍩',
-    yarn: '🧶',
-    tomato: '🍅',
+    drum: '🥁',
+    yoyo: '🪀',
     candy: '🍬'
   };
 
-  const recipe = ['chair', 'axe', 'notebook', 'donut', 'yarn'];
+  const recipe = ['camera', 'axe', 'notebook', 'drum', 'yoyo'];
 
   const lines = [
     'Too slow.',
@@ -35,18 +34,13 @@
   ];
 
   const achievementData = [
-    ['🪑', 'First Impression', 'You threw the chair. Bold choice.', 'shame'],
-    ['🪓', 'Overreacting', 'You brought an axe to a dodge contest.', 'shame'],
-    ['📓', 'Academic Weapon', 'The notebook has been deployed.', 'shame'],
-    ['🍩', 'Sugar Attack', 'You tried to solve it with a donut.', 'shame'],
-    ['🧶', 'String Theory', 'The yarn joined the chaos.', 'shame'],
-    ['🍬', 'The Impossible', 'You discovered the one thing he cannot dodge.', 'fame'],
-    ['🔁', 'No Breaks', 'You threw 10 objects in a row.', 'shame']
+    ['📷', 'First Impression', 'You threw the camera. Bold choice.'],
+    ['🪓', 'Overreacting', 'You brought an axe to a dodge contest.'],
+    ['📓', 'Academic Weapon', 'The notebook has been deployed.'],
+    ['🥁', 'Making Noise', 'You tried to solve it with percussion.'],
+    ['🪀', 'String Theory', 'The yoyo joined the chaos.'],
+    ['🍬', 'Hall of Fame', 'You discovered the one thing he cannot dodge.']
   ];
-
-  const STREAK_GAP_MS = 3000;
-  let streak = 0;
-  let lastThrowAt = 0;
 
   let W = 0;
   let H = 0;
@@ -58,6 +52,7 @@
   let recipeStep = 0;
 
   let throws = [];
+  let particles = [];
 
   let last = 0;
   let dialogueTimer = 0;
@@ -67,16 +62,12 @@
   const dude = {
     x: 0.5,
     y: 0.70,
-    pose: 0,
-    poseFrom: 0,
-    poseTo: 0,
-    poseTime: 0,
-    poseDuration: 0.5,
-    style: 0,
     breath: 0,
     blink: 0,
     fall: 0
   };
+
+  let lastZone = '';
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -126,7 +117,7 @@
   }
 
   function renderAchievements() {
-    const card = (a, i) => `
+    $('achievementList').innerHTML = achievementData.map((a, i) => `
       <div class="achievement ${achievements.has(i) ? '' : 'locked-ach'}">
         <span class="badge">${achievements.has(i) ? a[0] : '🔒'}</span>
         <div>
@@ -134,12 +125,7 @@
           <small>${achievements.has(i) ? a[2] : 'Not unlocked yet'}</small>
         </div>
       </div>
-    `;
-
-    $('achievementList').innerHTML = [['fame', 'HALL OF FAME'], ['shame', 'HALL OF SHAME']]
-      .map(([hall, title]) => `<p class="eyebrow">${title}</p>` +
-        achievementData.map((a, i) => a[3] === hall ? card(a, i) : '').join(''))
-      .join('');
+    `).join('');
   }
 
   function updateInventory() {
@@ -174,12 +160,6 @@
     if (id === 'candy' && recipeStep < 5) return;
 
     const index = items.indexOf(id);
-    const wrong = id !== 'candy' && recipeStep < 5 && id !== recipe[recipeStep];
-
-    const now = performance.now();
-    streak = now - lastThrowAt <= STREAK_GAP_MS ? streak + 1 : 1;
-    lastThrowAt = now;
-    if (streak === 10) unlockAch(6);
 
     if (id !== 'candy') {
       if (recipeStep < 5 && id === recipe[recipeStep]) {
@@ -193,6 +173,8 @@
           showToast('✨ SECRET UNLOCKED · CANDY');
           hint.textContent = 'Something sweet might finally work.';
         }
+      } else {
+        showSpeech(lines[Math.floor(Math.random() * lines.length)]);
       }
     } else {
       unlockAch(5);
@@ -201,14 +183,24 @@
     const startX = W * 0.5;
     const startY = H * 0.84;
 
+    // Aim at the head, body or legs so each dodge has something to avoid
+    const heights = { high: 100, mid: 70, low: 24 };
+    const zones = Object.keys(heights).filter(z => z !== lastZone);
+    const zone = id === 'candy' ? 'high' : zones[Math.floor(Math.random() * zones.length)];
+    lastZone = zone;
+
+    const aimX = W * 0.5;
+    const aimY = H * dude.y - heights[zone] * charScale();
+
     throws.push({
       id,
       x: startX,
       y: startY,
       sx: startX,
       sy: startY,
-      tx: W * 0.5,
-      ty: H * 0.66,
+      tx: aimX,
+      ty: aimY,
+      zone,
       t: 0,
       duration: id === 'candy' ? 1.0 : 0.95,
       spin: Math.random() * Math.PI * 2,
@@ -216,7 +208,7 @@
       hit: false
     });
 
-    if (id !== 'candy' && !wrong && Math.random() < 0.16) {
+    if (id !== 'candy' && Math.random() < 0.16) {
       showSpeech(lines[Math.floor(Math.random() * lines.length)]);
     }
   }
@@ -257,14 +249,11 @@
     recipeStep = 0;
 
     throws = [];
+    particles = [];
     achievements.clear();
-    streak = 0;
-    lastThrowAt = 0;
 
     dude.fall = 0;
-    dude.pose = 0;
-    dude.poseFrom = 0;
-    dude.poseTo = 0;
+    resetCharacter();
 
     scoreEl.textContent = '000';
     $('faintOverlay').classList.add('hidden');
@@ -276,30 +265,25 @@
     showSpeech('Try again. I’m bored.', 1800);
   }
 
-  function dodge() {
-    dude.poseFrom = dude.pose;
-    dude.poseTo = (Math.random() * 2 - 1) * (0.8 + Math.random() * 0.55);
-    dude.poseTime = 0;
-    dude.poseDuration = 0.34 + Math.random() * 0.28;
-    dude.style = Math.floor(Math.random() * 5);
+  function burst(x, y) {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 35 + Math.random() * 150;
+      const life = 0.7 + Math.random() * 0.5;
+
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 35,
+        life,
+        max: life,
+        r: 2 + Math.random() * 3
+      });
+    }
   }
 
   function update(dt) {
-    dude.breath += dt;
-    dude.blink = Math.max(0, dude.blink - dt);
-
-    if (Math.random() < 0.006) dude.blink = 0.13;
-
-    if (dude.poseTime < dude.poseDuration) {
-      dude.poseTime += dt;
-
-      const t = Math.min(1, dude.poseTime / dude.poseDuration);
-      const eased = 1 - Math.pow(1 - t, 3);
-
-      dude.pose = dude.poseFrom + (dude.poseTo - dude.poseFrom) * eased;
-    } else {
-      dude.pose *= Math.pow(0.035, dt);
-    }
+    updateCharacter(dt);
 
     for (const o of throws) {
       if (o.hit) continue;
@@ -316,7 +300,7 @@
 
       if (t > 0.62 && !o.dodged && o.id !== 'candy') {
         o.dodged = true;
-        dodge();
+        dodge(o);
       }
 
       if (t >= 1) {
@@ -326,6 +310,7 @@
           defeated = true;
           dude.fall = 0;
 
+          burst(o.tx, o.ty);
           score += 100;
           scoreEl.textContent = String(score).padStart(3, '0');
 
@@ -334,12 +319,22 @@
           setTimeout(() => {
             if (defeated) $('faintOverlay').classList.remove('hidden');
           }, 1050);
+        } else {
+          burst(o.tx, o.ty);
         }
       }
     }
 
     throws = throws.filter(o => !o.hit);
 
+    for (const p of particles) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 210 * dt;
+    }
+
+    particles = particles.filter(p => p.life > 0);
   }
 
   // ---------- GARDEN BACKGROUND ----------
@@ -519,221 +514,460 @@
   }
 
   // ---------- STICKMAN ----------
+  // Spring-driven skeleton: each dodge only sets timed targets, the springs
+  // supply acceleration, overlap, follow-through and recovery.
 
-  function limb(a, b, width = 5) {
-    ctx.lineWidth = width;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#000000';
+  const INK = '#20263b', INK_FAR = '#3a4466', RIM = 'rgba(245,249,255,0.9)';
 
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+  const IDLE = {
+    hx: 0, hy: 0, jump: 0, lean: 0, curve: 0, tilt: 0, twist: 0, pitch: 0,
+    lfx: -17, lfy: 0, rfx: 17, rfy: 0,
+    lhx: -15, lhy: 36, rhx: 15, rhy: 36
+  };
+
+  // [stiffness, damping]: hips lead, spine follows, head and hands trail
+  const SPRING = {
+    hx: [23, 0.78], hy: [24, 0.75], jump: [21, 0.72],
+    lean: [22, 0.7], curve: [19, 0.62], tilt: [15, 0.5],
+    twist: [22, 0.7], pitch: [21, 0.72],
+    lfx: [25, 0.8], lfy: [24, 0.75], rfx: [22, 0.8], rfy: [21, 0.75],
+    lhx: [17, 0.55], lhy: [17, 0.55], rhx: [14, 0.52], rhy: [14, 0.52]
+  };
+
+  const rig = { pos: {}, vel: {}, scarf: [] };
+  const anim = {
+    frames: null, time: 0, recent: [], lastDir: 1,
+    idle: {}, idleTimer: 0, effort: 0
+  };
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const charScale = () => Math.min(W / 440, H / 520) * 1.25;
+
+  function resetCharacter() {
+    for (const k in IDLE) {
+      rig.pos[k] = IDLE[k];
+      rig.vel[k] = 0;
+    }
+    rig.scarf = Array.from({ length: 7 }, (_, i) => ({
+      x: i * 3, y: -88 + i * 3, px: i * 3, py: -88 + i * 3
+    }));
+    Object.assign(anim, {
+      frames: null, time: 0, recent: [], idle: {}, idleTimer: 1.5, effort: 0
+    });
   }
 
-  function joint(p, r = 3.5) {
-    ctx.fillStyle = '#000000';
+  // Every move: d = direction (+1 / -1), a = random strength.
+  // wind = anticipation, peak = the evasion.
+  const MOVES = {
+    sideLean: { zones: ['high', 'mid'], make: (d, a) => ({
+      wind: { hx: 7 * d, lean: 0.12 * d, hy: 4 },
+      peak: { hx: -14 * d * a, lean: 0.62 * d * a, curve: 0.25 * d, tilt: -0.3 * d,
+        lfx: -23, rfx: 23, lhx: -36, lhy: d > 0 ? 8 : 28, rhx: 36, rhy: d > 0 ? 28 : 8 }
+    }) },
+    deepDuck: { zones: ['high'], make: (d, a) => ({
+      wind: { hy: -6, lhy: 24, rhy: 24 },
+      peak: { hy: 31 * a, hx: 5 * d, lean: 0.2 * d, curve: 0.2 * d, pitch: 0.7, tilt: -0.2 * d,
+        lfx: -27, rfx: 27, lhx: -37, lhy: 6, rhx: 37, rhy: 12 }
+    }) },
+    splitDrop: { zones: ['high'], make: (d, a) => ({
+      wind: { hy: -5, jump: 3 },
+      peak: { hy: 33 * a, hx: 15 * d, lean: -0.15 * d, curve: 0.35 * d, tilt: 0.2 * d,
+        lfx: d > 0 ? -43 : -21, rfx: d > 0 ? 21 : 43,
+        lhx: -34, lhy: -4, rhx: 30, rhy: 24 }
+    }) },
+    backBend: { zones: ['high', 'mid'], make: (d, a) => ({
+      wind: { pitch: 0.35, hy: 7, lean: -0.1 * d },
+      peak: { hx: -12 * d, hy: 17, lean: 0.55 * d * a, curve: 0.95 * d * a, tilt: 0.35 * d,
+        pitch: -0.5, lfx: -28, rfx: 28,
+        lhx: -31, lhy: -18, rhx: 34, rhy: -6 }
+    }) },
+    forwardBow: { zones: ['high'], make: (d, a) => ({
+      wind: { pitch: -0.3, hy: -4 },
+      peak: { hy: 18, hx: -9 * d, lean: 0.75 * d * a, curve: 0.85 * d, tilt: 0.45 * d,
+        pitch: 0.9, lfx: -23, rfx: 23,
+        lhx: -34, lhy: -12, rhx: 34, rhy: -16 }
+    }) },
+    corkscrew: { zones: ['mid'], make: (d, a) => ({
+      wind: { twist: -0.45 * d, hx: 6 * d, hy: 6 },
+      peak: { twist: 0.95 * d, hx: -29 * d * a, lean: -0.18 * d, curve: 0.3 * d, tilt: -0.25 * d,
+        lfx: -24 - 12 * d, rfx: 24 - 12 * d, lfy: d > 0 ? 0 : -9, rfy: d > 0 ? -9 : 0,
+        lhx: -7 - 27 * d, lhy: 10, rhx: 7 - 27 * d, rhy: 22 }
+    }) },
+    banana: { zones: ['mid'], make: (d, a) => ({
+      wind: { hx: -9 * d, curve: 0.15 * d },
+      peak: { hx: 33 * d * a, hy: 5, lean: -0.42 * d, curve: 1.0 * d, tilt: 0.2 * d,
+        lfx: -17 + 9 * d, rfx: 17 + 9 * d,
+        lhx: -30, lhy: -12, rhx: 30, rhy: -16 }
+    }) },
+    oneLegTilt: { zones: ['mid', 'low'], make: (d, a) => ({
+      wind: { hx: -5 * d, hy: 7 },
+      peak: { hx: 27 * d * a, lean: 0.52 * d, curve: 0.12 * d, tilt: -0.3 * d,
+        lfx: d > 0 ? 6 : -45, lfy: d > 0 ? -33 : 0,
+        rfx: d > 0 ? 45 : -6, rfy: d > 0 ? 0 : -33,
+        lhx: -38, lhy: 2, rhx: 38, rhy: -2 }
+    }) },
+    skipAside: { zones: ['mid', 'low'], make: (d, a) => ({
+      wind: { hy: 13, hx: 6 * d, lhx: -22, rhx: 22 },
+      peak: { hx: -40 * d * a, jump: 17, lean: 0.25 * d, curve: -0.2 * d,
+        lfx: -17 - 40 * d, rfx: 17 - 40 * d, lfy: -7, rfy: -13,
+        lhx: -22 + 14 * d, lhy: 12, rhx: 22 + 14 * d, rhy: 12 }
+    }) },
+    tuckJump: { zones: ['low'], make: (d, a) => ({
+      wind: { hy: 19, lhx: -20, lhy: 38, rhx: 20, rhy: 38, pitch: 0.3 },
+      peak: { jump: 48 * a, hx: 10 * d, lean: 0.16 * d, tilt: -0.15 * d,
+        lfx: -22 + 8 * d, rfx: 22 + 8 * d, lfy: -23, rfy: -19,
+        lhx: -30, lhy: -23, rhx: 30, rhy: -20 }
+    }) },
+    straddle: { zones: ['low'], make: (d, a) => ({
+      wind: { hy: 17, lean: 0.08 * d },
+      peak: { jump: 38 * a, lean: -0.12 * d, curve: 0.2 * d, twist: 0.3 * d,
+        lfx: -42, rfx: 42, lfy: -8, rfy: -12,
+        lhx: -34, lhy: -18, rhx: 34, rhy: -18 }
+    }) }
+  };
+
+  function dodge(o) {
+    const zone = o && o.zone ? o.zone : 'mid';
+    let pool = Object.keys(MOVES).filter(n => MOVES[n].zones.includes(zone));
+    const fresh = pool.filter(n => !anim.recent.includes(n));
+    if (fresh.length) pool = fresh;
+
+    const name = pool[Math.floor(Math.random() * pool.length)];
+    anim.recent = [name, ...anim.recent].slice(0, 3);
+
+    const d = Math.random() < 0.7 ? -anim.lastDir : anim.lastDir;
+    anim.lastDir = d;
+
+    const { wind, peak } = MOVES[name].make(d, rand(0.9, 1.12));
+    for (const k of ['lhx', 'lhy', 'rhx', 'rhy']) {
+      if (k in peak) peak[k] += rand(-5, 5);
+    }
+
+    // follow-through drifts a little past the peak; settle absorbs the landing
+    const follow = { ...peak, tilt: (peak.tilt || 0) * 0.4, jump: (peak.jump || 0) * 0.75 };
+    const settle = { hy: peak.jump ? 13 : 5, hx: (peak.hx || 0) * 0.2, lhx: -24, rhx: 24, lhy: 28, rhy: 28 };
+
+    anim.frames = [
+      { until: 0.055, pose: wind },
+      { until: 0.27, pose: peak },
+      { until: 0.45, pose: follow },
+      { until: 0.62, pose: settle }
+    ];
+    anim.time = 0;
+  }
+
+  function newIdlePosture() {
+    const s = Math.random() < 0.5 ? -1 : 1;
+    const options = [
+      {},
+      { hx: 5 * s, lean: -0.05 * s, tilt: 0.1 * s },
+      { hx: -4 * s, tilt: -0.14 * s, lhx: -19, lhy: 20 },
+      { hy: 2, twist: 0.18 * s, rhx: 20, rhy: 21 },
+      { tilt: 0.08 * s, lhx: -11, lhy: 38, rhx: 11, rhy: 38, lfx: -19, rfx: 19 }
+    ];
+    anim.idle = options[Math.floor(Math.random() * options.length)];
+    anim.idleTimer = rand(1.8, 4);
+  }
+
+  function updateCharacter(dt) {
+    dude.breath += dt;
+    dude.blink = Math.max(0, dude.blink - dt);
+    if (Math.random() < dt * 0.35) dude.blink = 0.13;
+
+    let target = anim.idle;
+
+    if (anim.frames) {
+      anim.time += dt;
+      const frame = anim.frames.find(f => anim.time < f.until);
+      if (frame) target = frame.pose;
+      else {
+        anim.frames = null;
+        newIdlePosture();
+      }
+    } else {
+      anim.idleTimer -= dt;
+      if (anim.idleTimer <= 0) newIdlePosture();
+    }
+
+    anim.effort += ((anim.frames ? 1 : 0) - anim.effort) * Math.min(1, dt * 9);
+
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / steps;
+
+    for (let i = 0; i < steps; i++) {
+      for (const k in IDLE) {
+        const [w, z] = SPRING[k];
+        const goal = k in target ? target[k] : IDLE[k];
+        rig.vel[k] += (w * w * (goal - rig.pos[k]) - 2 * z * w * rig.vel[k]) * h;
+        rig.pos[k] += rig.vel[k] * h;
+      }
+    }
+
+    // Scarf: a short verlet chain pinned to the neck
+    const neck = buildSkeleton().neck;
+    const c = rig.scarf;
+    c[0].x = neck.x;
+    c[0].y = neck.y + 2;
+
+    for (let i = 1; i < c.length; i++) {
+      const q = c[i];
+      const vx = (q.x - q.px) * 0.9, vy = (q.y - q.py) * 0.9;
+      q.px = q.x;
+      q.py = q.y;
+      q.x += vx + (45 + Math.sin(dude.breath * 5 + i) * 35) * dt * dt;
+      q.y += vy + 260 * dt * dt;
+      const dx = q.x - c[i - 1].x, dy = q.y - c[i - 1].y;
+      const len = Math.hypot(dx, dy) || 1;
+      q.x = c[i - 1].x + dx / len * 5;
+      q.y = c[i - 1].y + dy / len * 5;
+    }
+  }
+
+  // Two-bone inverse kinematics: returns the middle joint and the end point
+  function solveLimb(root, goal, l1, l2, bend) {
+    const dx = goal.x - root.x, dy = goal.y - root.y;
+    const raw = Math.hypot(dx, dy) || 0.001;
+    const d = clamp(raw, Math.abs(l1 - l2) + 7, l1 + l2 - 0.4);
+    const base = Math.atan2(dy, dx);
+    const a = base + bend * Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    return {
+      mid: { x: root.x + Math.cos(a) * l1, y: root.y + Math.sin(a) * l1 },
+      end: { x: root.x + Math.cos(base) * d, y: root.y + Math.sin(base) * d }
+    };
+  }
+
+  function buildSkeleton() {
+    const p = rig.pos;
+    const breath = Math.sin(dude.breath * 2.3);
+    const spine = 1 - clamp(Math.abs(p.pitch), 0, 1) * 0.28;
+    const step = (from, angle, len) => ({
+      x: from.x + Math.sin(angle) * len,
+      y: from.y - Math.cos(angle) * len
+    });
+
+    const hip = { x: p.hx, y: -54 + p.hy - p.jump + breath * 0.5 };
+    const upper = p.lean + p.curve;
+    const mid = step(hip, p.lean, 17 * spine);
+    const chest = step(mid, upper, (17 + breath * 0.7) * spine);
+    const neck = step(chest, upper, 5);
+    const head = step(neck, upper * 0.65 + p.tilt, 13);
+    head.y += p.pitch * 5;
+
+    // shoulders narrow as the torso turns
+    const half = 10 * (1 - Math.min(0.75, Math.abs(p.twist) * 0.75));
+    const shoulder = side => ({
+      x: chest.x + Math.cos(upper) * half * side,
+      y: chest.y + Math.sin(upper) * half * side + 2 - breath * 0.8 - side * p.twist * 3
+    });
+
+    const arm = (side, hx, hy) => {
+      const root = shoulder(side);
+      const c = Math.cos(upper * 0.5), s = Math.sin(upper * 0.5);
+      const goal = { x: root.x + hx * c - hy * s, y: root.y + hx * s + hy * c };
+      goal.y = Math.min(goal.y, -3);
+      return { root, ...solveLimb(root, goal, 21, 20, -side) };
+    };
+
+    const leg = (side, fx, fy) => {
+      const root = { x: hip.x + side * 5, y: hip.y };
+      const goal = { x: fx, y: Math.min(-4, -4 + fy - p.jump) };
+      return { root, ...solveLimb(root, goal, 28, 27, -side) };
+    };
+
+    return {
+      hip, mid, chest, neck, head,
+      headAngle: upper * 0.4 + p.tilt,
+      armL: arm(-1, p.lhx, p.lhy + breath * 1.2),
+      armR: arm(1, p.rhx, p.rhy + breath * 1.2),
+      legL: leg(-1, p.lfx, p.lfy),
+      legR: leg(1, p.rfx, p.rfy)
+    };
+  }
+
+  // Tapered, softly curved stroke through three points (flexible, not stick-like)
+  function ribbon(a, b, c, w1, w2, color) {
+    const lerp = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    const s = lerp(a, b, 0.55), e = lerp(b, c, 0.45);
+    const pts = [a];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      pts.push(lerp(lerp(s, b, t), lerp(b, e, t), t));
+    }
+    pts.push(c);
+
+    ctx.lineCap = 'round';
+    for (const [stroke, extra] of [[RIM, 2.4], [color, 0]]) {
+      ctx.strokeStyle = stroke;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = w1 + (w2 - w1) * (i / (pts.length - 1)) + extra;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function oval(x, y, rx, ry, angle, color) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  function drawArm(arm, color) {
+    ribbon(arm.root, arm.mid, arm.end, 6.4, 4, color);
+    const a = Math.atan2(arm.end.y - arm.mid.y, arm.end.x - arm.mid.x);
+    oval(arm.end.x + Math.cos(a) * 2, arm.end.y + Math.sin(a) * 2, 4.3, 3.2, a, color);
+  }
+
+  function drawLeg(leg, side, color) {
+    ribbon(leg.root, leg.mid, leg.end, 8, 5, color);
+    const air = clamp((-4 - leg.end.y) / 30, 0, 1);
+    const angle = side * air * 0.6;
+    oval(leg.end.x + side * 4, leg.end.y + 1.5, 8.2, 4.1, angle, color);
+    oval(leg.end.x + side * 6, leg.end.y, 3, 1.2, angle, 'rgba(255,255,255,0.35)');
+  }
+
+  function drawFace(sk, look, closed) {
+    const turn = rig.pos.twist * 4;
+    const nod = rig.pos.pitch * 2.5;
+
+    ctx.save();
+    ctx.translate(sk.head.x, sk.head.y);
+    ctx.rotate(sk.headAngle);
+
+    ctx.shadowColor = '#b9d9ff';
+    ctx.shadowBlur = 10;
+    oval(0, 0, 13, 14, 0, '#f5f5ff');
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // hair tuft that lags behind the head
+    const flick = clamp(-rig.vel.hx * 0.04, -7, 7);
+    ctx.beginPath();
+    ctx.moveTo(-3, -13);
+    ctx.quadraticCurveTo(0, -23, 8 + flick, -19);
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(-4, -20, -9 + flick, -19);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.5;
+    for (const side of [-1, 1]) {
+      const x = side * 4.6 + turn;
+      const y = -2 + nod;
+      ctx.beginPath();
+      if (closed) {
+        ctx.moveTo(x - 2.5, y - 2); ctx.lineTo(x + 2.5, y + 2);
+        ctx.moveTo(x + 2.5, y - 2); ctx.lineTo(x - 2.5, y + 2);
+      } else if (dude.blink > 0) {
+        ctx.moveTo(x - 2.5, y); ctx.lineTo(x + 2.5, y);
+      } else {
+        oval(x + look.x, y + look.y, 1.8, 2.2 + anim.effort * 0.5, 0, INK);
+        ctx.beginPath();
+        // one raised brow: smug when idle, focused while dodging
+        ctx.moveTo(x - 3, y - 5.5 - (side > 0 ? 1.8 * (1 - anim.effort) : 0));
+        ctx.lineTo(x + 3, y - 5.5 + side * -1.6 * anim.effort);
+      }
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    if (closed) {
+      ctx.arc(turn, 8, 3, Math.PI, 0);
+    } else if (anim.effort > 0.55) {
+      ctx.ellipse(turn, 6 + nod, 2.2, 2.6, 0, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(turn - 4, 5.5 + nod);
+      ctx.quadraticCurveTo(turn, 8.5 + nod, turn + 5, 3.8 + nod);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawScarf() {
+    const c = rig.scarf;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#e8485f';
+    for (let i = 1; i < c.length; i++) {
+      ctx.lineWidth = 7 - i * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(c[i - 1].x, c[i - 1].y);
+      ctx.lineTo(c[i].x, c[i].y);
+      ctx.stroke();
+    }
+  }
+
+  function drawBody(sk, look, closed) {
+    const turned = rig.pos.twist > 0;
+    const back = turned ? sk.armR : sk.armL;
+    const front = turned ? sk.armL : sk.armR;
+
+    drawLeg(sk.legL, -1, turned ? INK : INK_FAR);
+    drawLeg(sk.legR, 1, turned ? INK_FAR : INK);
+    drawArm(back, INK_FAR);
+    drawScarf();
+    ribbon(sk.hip, sk.mid, sk.chest, 11, 15, INK);
+    ribbon(sk.armL.root, sk.chest, sk.armR.root, 7, 7, INK);
+    oval(sk.hip.x, sk.hip.y, 7.5, 6, rig.pos.lean, INK);
+    ribbon(sk.chest, sk.neck, sk.head, 6, 5, INK);
+
+    // scarf collar
+    oval(sk.neck.x, sk.neck.y + 1, 7, 3.6, rig.pos.lean + rig.pos.curve, '#e8485f');
+
+    drawFace(sk, look, closed);
+    drawArm(front, INK);
+  }
+
+  function drawShadow(x, spread, lift) {
+    const k = 1 - clamp(lift / 90, 0, 0.55);
+    oval(x, 3, spread * k, 7 * k, 0, `rgba(22,67,35,${0.28 * k})`);
   }
 
   function drawDude() {
     const cx = W * dude.x;
     const base = H * dude.y;
-    const scale = Math.min(W / 440, H / 520) * 1.25;
+    const scale = charScale();
+    const sk = buildSkeleton();
 
-    const p = dude.pose;
-    const amount = Math.abs(p);
-    const bob = Math.sin(dude.breath * 2.5) * 2;
-
-    const lean = p * 0.28;
-    const duck = amount * 10;
-    const shift = p * 13;
+    // eyes follow the incoming object
+    const look = { x: 0, y: 0 };
+    const o = throws[throws.length - 1];
+    if (o) {
+      look.x = clamp(((o.x - cx) / scale - sk.head.x) / 30, -1.6, 1.6);
+      look.y = clamp(((o.y - base) / scale - sk.head.y) / 40, -1.2, 1.4);
+    }
 
     ctx.save();
     ctx.translate(cx, base);
     ctx.scale(scale, scale);
-    ctx.rotate(lean * 0.35);
-
-    // Shadow
-    ctx.fillStyle = 'rgba(22,67,35,0.25)';
-    ctx.beginPath();
-    ctx.ellipse(0, 5, 31, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const head = { x: shift * 0.75, y: -108 + bob + duck * 0.35 };
-    const neck = { x: shift * 0.5, y: -88 + bob + duck * 0.35 };
-    const shoulder = { x: shift, y: -81 + bob + duck * 0.5 };
-    const hip = { x: shift * 0.45, y: -42 + duck * 0.8 };
-
-    // Knees and feet vary by dodge style
-    let leftKnee = { x: -14 + shift * 0.2, y: -20 };
-    let rightKnee = { x: 15 + shift * 0.2, y: -19 };
-    let leftFoot = { x: -21 + shift * 0.2, y: 0 };
-    let rightFoot = { x: 22 + shift * 0.2, y: 0 };
-
-    if (dude.style === 0) {
-      leftKnee.x -= p * 5;
-      rightKnee.x -= p * 3;
-      leftFoot.x -= p * 8;
-    } else if (dude.style === 1) {
-      leftKnee.y -= amount * 9;
-      rightKnee.y -= amount * 3;
-      leftFoot.y -= amount * 5;
-    } else if (dude.style === 2) {
-      rightKnee.x += p * 9;
-      leftKnee.x -= p * 5;
-      rightFoot.x += p * 10;
-    } else if (dude.style === 3) {
-      leftKnee.y -= amount * 13;
-      rightKnee.y -= amount * 8;
-      leftFoot.y -= amount * 12;
-      rightFoot.y -= amount * 6;
-    } else {
-      leftKnee.x -= p * 9;
-      rightKnee.x += p * 7;
-      leftFoot.x -= p * 12;
-      rightFoot.x += p * 10;
-    }
-
-    // Legs
-    limb(hip, leftKnee, 5.5);
-    limb(leftKnee, leftFoot, 5);
-    limb(hip, rightKnee, 5.5);
-    limb(rightKnee, rightFoot, 5);
-
-    // Feet
-    limb(leftFoot, { x: leftFoot.x + 9, y: leftFoot.y }, 4.5);
-    limb(rightFoot, { x: rightFoot.x + 9, y: rightFoot.y }, 4.5);
-
-    // Torso
-    limb(neck, shoulder, 5.5);
-    limb(shoulder, hip, 6);
-
-    // Arms: elbows move independently
-    const swing = Math.sin(dude.breath * 3) * 4;
-
-    const leftElbow = {
-      x: shoulder.x - 19 - p * 7,
-      y: shoulder.y + 17 + swing - duck * 0.2
-    };
-
-    const rightElbow = {
-      x: shoulder.x + 19 - p * 5,
-      y: shoulder.y + 17 - swing - duck * 0.2
-    };
-
-    const leftHand = {
-      x: leftElbow.x - 6 - p * 6,
-      y: leftElbow.y + 15 + (dude.style === 3 ? -10 : 0)
-    };
-
-    const rightHand = {
-      x: rightElbow.x + 7 - p * 5,
-      y: rightElbow.y + 14 + (dude.style === 1 ? -10 : 0)
-    };
-
-    if (dude.style === 2) {
-      leftElbow.y -= amount * 10;
-      leftHand.y -= amount * 14;
-    }
-
-    if (dude.style === 4) {
-      rightElbow.y -= amount * 12;
-      rightHand.y -= amount * 18;
-    }
-
-    limb(shoulder, leftElbow, 4.8);
-    limb(leftElbow, leftHand, 4.2);
-    limb(shoulder, rightElbow, 4.8);
-    limb(rightElbow, rightHand, 4.2);
-
-    joint(leftElbow, 3);
-    joint(rightElbow, 3);
-
-    // Neck
-    limb(neck, head, 4);
-
-    // Head
-    ctx.fillStyle = '#000000';
-
-    ctx.beginPath();
-    ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Face: narrow flat eyes and a straight mouth
-    const eyeHeight = dude.blink > 0 ? 0.5 : 1.5;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(head.x - 7, head.y - 3, 5, eyeHeight);
-    ctx.fillRect(head.x + 2, head.y - 3, 5, eyeHeight);
-
-    ctx.beginPath();
-    ctx.moveTo(head.x - 3.5, head.y + 5);
-    ctx.lineTo(head.x + 3.5, head.y + 5);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
+    drawShadow((sk.legL.end.x + sk.legR.end.x) / 2,
+      18 + Math.abs(sk.legR.end.x - sk.legL.end.x) * 0.4, rig.pos.jump);
+    drawBody(sk, look, false);
     ctx.restore();
   }
 
   function drawFaintedDude() {
+    const t = Math.min(1, dude.fall / 0.85);
+    const k = t * t * (3 - 2 * t);
+    const scale = charScale();
+    const sk = buildSkeleton();
+    const bounce = t < 1 ? 0 : Math.max(0, 1 - (dude.fall - 0.85) * 4) * 3;
+
     ctx.save();
-    ctx.translate(W * 0.5, H * 0.72);
-    ctx.rotate(0.12);
-
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Body lying on the ground
-    ctx.beginPath();
-    ctx.arc(-48, -10, 12, 0, Math.PI * 2);
-    ctx.moveTo(-36, -7);
-    ctx.lineTo(5, 0);
-
-    ctx.moveTo(-10, -1);
-    ctx.lineTo(-27, -24);
-    ctx.moveTo(-27, -24);
-    ctx.lineTo(-42, -30);
-
-    ctx.moveTo(-5, 0);
-    ctx.lineTo(12, -21);
-    ctx.moveTo(12, -21);
-    ctx.lineTo(28, -25);
-
-    ctx.moveTo(5, 0);
-    ctx.lineTo(35, 13);
-    ctx.moveTo(35, 13);
-    ctx.lineTo(50, 8);
-
-    ctx.moveTo(5, 0);
-    ctx.lineTo(29, 23);
-    ctx.moveTo(29, 23);
-    ctx.lineTo(43, 28);
-
-    ctx.stroke();
-
-    // Solid head
-    ctx.fillStyle = '#000000';
-    ctx.beginPath();
-    ctx.arc(-48, -10, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Closed eyes
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-54, -12);
-    ctx.lineTo(-49, -9);
-    ctx.moveTo(-45, -12);
-    ctx.lineTo(-40, -9);
-    ctx.stroke();
-
+    ctx.translate(W * dude.x, H * dude.y);
+    ctx.scale(scale, scale);
+    drawShadow(0, 30 + 40 * k, 0);
+    ctx.translate(55 * k, -11 * k - bounce);
+    ctx.rotate(-1.53 * k * k);
+    drawBody(sk, { x: 0, y: 0 }, t > 0.3);
     ctx.restore();
   }
 
@@ -765,6 +999,16 @@
 
     throws.forEach(drawObject);
 
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = '#ffe49b';
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
   }
 
   function loop(now) {
@@ -772,11 +1016,14 @@
     last = now;
 
     if (started && !defeated) update(dt);
+    else if (!defeated) updateCharacter(dt); // breathe on the start screen
+    else dude.fall += dt;
 
     render();
     requestAnimationFrame(loop);
   }
 
+  resetCharacter();
   requestAnimationFrame(loop);
 
   updateInventory();
