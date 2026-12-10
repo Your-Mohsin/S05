@@ -192,32 +192,32 @@
     if (consecutiveThrows >= 20) unlockAch(4);
   }
 
-  function updateInventory() {
-    document.querySelectorAll('.item').forEach(btn => {
-      const id = btn.dataset.item;
+ function updateInventory() {
+  document.querySelectorAll('.item').forEach(btn => {
+    const id = btn.dataset.item;
 
-      btn.classList.toggle(
-        'used',
-        recipe.includes(id) && recipe.indexOf(id) < recipeStep
-      );
+    btn.classList.toggle(
+      'used',
+      recipe.includes(id) && recipe.indexOf(id) < recipeStep
+    );
 
-      if (id === 'candy') {
-        const open = recipeStep >= 5;
+    if (id === 'candy') {
+      const open = recipeStep >= 5;
 
-        btn.disabled = !open;
-        btn.classList.toggle('locked', !open);
-        btn.classList.toggle('unlocked', open);
+      btn.disabled = !open;
+      btn.classList.toggle('locked', !open);
+      btn.classList.toggle('unlocked', open);
 
-        btn.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
-        btn.querySelector('b').textContent = open ? 'Candy' : '???';
-        btn.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
-      }
-    });
+      btn.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
+      btn.querySelector('b').textContent = open ? 'Candy' : '???';
+      btn.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
+    }
+  });
 
-    document.querySelectorAll('.seq-dots i').forEach((dot, i) => {
-      dot.classList.toggle('done', i < recipeStep);
-    });
-  }
+  document.querySelectorAll('.seq-dots i').forEach((dot, i) => {
+    dot.classList.toggle('done', i < recipeStep);
+  });
+}
 
   function throwItem(id) {
     if (!started || defeated) return;
