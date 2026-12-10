@@ -1,4 +1,3 @@
-
 (() => {
   'use strict';
 
@@ -11,7 +10,7 @@
   const hint = $('hint');
   const toast = $('toast');
 
-  const items = ['chair', 'axe', 'notebook', 'donut', 'yarn', 'tomato', 'candy'];
+  const items = ['camera', 'axe', 'notebook', 'drum', 'yoyo', 'candy'];
 
   const icons = {
     chair: '🪑',
@@ -23,7 +22,7 @@
     candy: '🍬'
   };
 
-  const recipe = ['chair', 'axe', 'notebook', 'donut', 'yarn'];
+  const recipe = ['camera', 'axe', 'notebook', 'drum', 'yoyo'];
 
   const lines = [
     'Too slow.',
@@ -35,45 +34,13 @@
     'By the way, Mohsin sent you here. Blame him.'
   ];
 
-  // Hall of Shame: misses and consecutive throws.
-  // Hall of Fame: defeating the stickman with Candy.
   const achievementData = [
-    {
-      icon: '🎯',
-      name: 'Nice Try!',
-      description: 'Missed 10 objects.',
-      group: 'shame'
-    },
-    {
-      icon: '🥴',
-      name: 'Professional Miss',
-      description: 'Missed 25 objects.',
-      group: 'shame'
-    },
-    {
-      icon: '💀',
-      name: 'Bro Can’t Aim',
-      description: 'Missed 50 objects.',
-      group: 'shame'
-    },
-    {
-      icon: '🔥',
-      name: 'No Breaks',
-      description: 'Threw 10 objects consecutively.',
-      group: 'shame'
-    },
-    {
-      icon: '😤',
-      name: 'Anger Issues',
-      description: 'Threw 20 objects consecutively.',
-      group: 'shame'
-    },
-    {
-      icon: '🍬',
-      name: 'The Unbeatable One',
-      description: 'Finally defeated him with Candy.',
-      group: 'fame'
-    }
+    ['📷', 'First Impression', 'You threw the camera. Bold choice.'],
+    ['🪓', 'Overreacting', 'You brought an axe to a dodge contest.'],
+    ['📓', 'Academic Weapon', 'The notebook has been deployed.'],
+    ['🥁', 'Making Noise', 'You tried to solve it with percussion.'],
+    ['🪀', 'String Theory', 'The yoyo joined the chaos.'],
+    ['🍬', 'Hall of Fame', 'You discovered the one thing he cannot dodge.']
   ];
 
   let W = 0;
@@ -86,14 +53,12 @@
   let recipeStep = 0;
 
   let throws = [];
+  let particles = [];
 
   let last = 0;
   let dialogueTimer = 0;
   let toastTimer = 0;
-
   let achievements = new Set();
-  let missedObjects = 0;
-  let consecutiveThrows = 0;
 
   const dude = {
     x: 0.5,
@@ -149,89 +114,59 @@
     achievements.add(id);
     renderAchievements();
 
-    showToast('🏆 ACHIEVEMENT UNLOCKED · ' + achievementData[id].name);
+    showToast('🏆 ACHIEVEMENT UNLOCKED · ' + achievementData[id][1]);
   }
 
   function renderAchievements() {
-    const list = $('achievementList');
-
-    const renderGroup = (title, group) => {
-      const entries = achievementData
-        .map((a, i) => ({ ...a, id: i }))
-        .filter(a => a.group === group);
-
-      return `
-        <div style="font:700 11px 'DM Mono';letter-spacing:1.5px;color:#9baddd;margin:8px 0 2px">
-          ${title}
+    $('achievementList').innerHTML = achievementData.map((a, i) => `
+      <div class="achievement ${achievements.has(i) ? '' : 'locked-ach'}">
+        <span class="badge">${achievements.has(i) ? a[0] : '🔒'}</span>
+        <div>
+          <b>${a[1]}</b>
+          <small>${achievements.has(i) ? a[2] : 'Not unlocked yet'}</small>
         </div>
-        ${entries.map(a => `
-          <div class="achievement ${achievements.has(a.id) ? '' : 'locked-ach'}">
-            <span class="badge">${achievements.has(a.id) ? a.icon : '🔒'}</span>
-            <div>
-              <b>${a.name}</b>
-              <small>${achievements.has(a.id) ? a.description : 'Not unlocked yet'}</small>
-            </div>
-          </div>
-        `).join('')}
-      `;
-    };
-
-    list.innerHTML =
-      renderGroup('HALL OF SHAME', 'shame') +
-      renderGroup('HALL OF FAME', 'fame');
+      </div>
+    `).join('');
   }
 
-  function checkMissAchievements() {
-    if (missedObjects >= 10) unlockAch(0);
-    if (missedObjects >= 25) unlockAch(1);
-    if (missedObjects >= 50) unlockAch(2);
+  function updateInventory() {
+    document.querySelectorAll('.item').forEach(btn => {
+      const id = btn.dataset.item;
+
+      btn.classList.toggle(
+        'used',
+        recipe.includes(id) && recipe.indexOf(id) < recipeStep
+      );
+
+      if (id === 'candy') {
+        const open = recipeStep >= 5;
+
+        btn.disabled = !open;
+        btn.classList.toggle('locked', !open);
+        btn.classList.toggle('unlocked', open);
+
+        btn.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
+        btn.querySelector('b').textContent = open ? 'Candy' : '???';
+        btn.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
+      }
+    });
+
+    document.querySelectorAll('.seq-dots i').forEach((dot, i) => {
+      dot.classList.toggle('done', i < recipeStep);
+    });
   }
-
-  function checkThrowAchievements() {
-    if (consecutiveThrows >= 10) unlockAch(3);
-    if (consecutiveThrows >= 20) unlockAch(4);
-  }
-
- function updateInventory() {
-  document.querySelectorAll('.item').forEach(btn => {
-    const id = btn.dataset.item;
-
-    btn.classList.toggle(
-      'used',
-      recipe.includes(id) && recipe.indexOf(id) < recipeStep
-    );
-
-    if (id === 'candy') {
-      const open = recipeStep >= 5;
-
-      btn.disabled = !open;
-      btn.classList.toggle('locked', !open);
-      btn.classList.toggle('unlocked', open);
-
-      btn.querySelector('.item-icon').textContent = open ? '🍬' : '🔒';
-      btn.querySelector('b').textContent = open ? 'Candy' : '???';
-      btn.querySelector('small').textContent = open ? 'SECRET' : 'LOCKED';
-    }
-  });
-
-  document.querySelectorAll('.seq-dots i').forEach((dot, i) => {
-    dot.classList.toggle('done', i < recipeStep);
-  });
-}
 
   function throwItem(id) {
     if (!started || defeated) return;
-    if (!items.includes(id)) return;
     if (id === 'candy' && recipeStep < 5) return;
 
-    if (id !== 'candy') {
-      consecutiveThrows++;
-      checkThrowAchievements();
+    const index = items.indexOf(id);
 
-      // Only the next correct recipe item advances the sequence.
-      // Wrong items receive no message, hint, toast or warning.
+    if (id !== 'candy') {
       if (recipeStep < 5 && id === recipe[recipeStep]) {
         recipeStep++;
+
+        unlockAch(index);
         updateInventory();
 
         if (recipeStep === 5) {
@@ -239,18 +174,20 @@
           showToast('✨ SECRET UNLOCKED · CANDY');
           hint.textContent = 'Something sweet might finally work.';
         }
+      } else {
+        showSpeech(lines[Math.floor(Math.random() * lines.length)]);
       }
+    } else {
+      unlockAch(5);
     }
 
     const startX = W * 0.5;
     const startY = H * 0.84;
 
+    // Aim at the head, body or legs so each dodge has something to avoid
     const heights = { high: 100, mid: 70, low: 24 };
     const zones = Object.keys(heights).filter(z => z !== lastZone);
-    const zone = id === 'candy'
-      ? 'high'
-      : zones[Math.floor(Math.random() * zones.length)];
-
+    const zone = id === 'candy' ? 'high' : zones[Math.floor(Math.random() * zones.length)];
     lastZone = zone;
 
     const aimX = W * 0.5;
@@ -271,6 +208,10 @@
       dodged: false,
       hit: false
     });
+
+    if (id !== 'candy' && Math.random() < 0.16) {
+      showSpeech(lines[Math.floor(Math.random() * lines.length)]);
+    }
   }
 
   document.querySelectorAll('.item').forEach(btn => {
@@ -309,10 +250,8 @@
     recipeStep = 0;
 
     throws = [];
+    particles = [];
     achievements.clear();
-
-    missedObjects = 0;
-    consecutiveThrows = 0;
 
     dude.fall = 0;
     resetCharacter();
@@ -325,6 +264,23 @@
 
     hint.textContent = 'Tap an item below to throw it.';
     showSpeech('Try again. I’m bored.', 1800);
+  }
+
+  function burst(x, y) {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 35 + Math.random() * 150;
+      const life = 0.7 + Math.random() * 0.5;
+
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 35,
+        life,
+        max: life,
+        r: 2 + Math.random() * 3
+      });
+    }
   }
 
   function update(dt) {
@@ -355,10 +311,9 @@
           defeated = true;
           dude.fall = 0;
 
+          burst(o.tx, o.ty);
           score += 100;
           scoreEl.textContent = String(score).padStart(3, '0');
-
-          unlockAch(5);
 
           hint.textContent = 'The impossible just happened.';
 
@@ -366,21 +321,204 @@
             if (defeated) $('faintOverlay').classList.remove('hidden');
           }, 1050);
         } else {
-          missedObjects++;
-          checkMissAchievements();
+          burst(o.tx, o.ty);
         }
       }
     }
 
     throws = throws.filter(o => !o.hit);
+
+    for (const p of particles) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 210 * dt;
+    }
+
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  // ---------- GARDEN BACKGROUND ----------
+
+  function drawCloud(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+
+    ctx.beginPath();
+    ctx.arc(-25, 5, 17, 0, Math.PI * 2);
+    ctx.arc(-5, -5, 23, 0, Math.PI * 2);
+    ctx.arc(18, 3, 18, 0, Math.PI * 2);
+    ctx.arc(0, 12, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawTree(x, ground, s) {
+    ctx.save();
+    ctx.translate(x, ground);
+    ctx.scale(s, s);
+
+    ctx.fillStyle = '#795039';
+    ctx.fillRect(-9, -100, 18, 100);
+
+    ctx.fillStyle = '#388b4d';
+    ctx.beginPath();
+    ctx.arc(0, -120, 43, 0, Math.PI * 2);
+    ctx.arc(-29, -94, 31, 0, Math.PI * 2);
+    ctx.arc(29, -95, 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#58a95c';
+    ctx.beginPath();
+    ctx.arc(-15, -137, 23, 0, Math.PI * 2);
+    ctx.arc(19, -124, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawBush(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    ctx.fillStyle = '#31834a';
+    ctx.beginPath();
+    ctx.arc(-20, 0, 22, 0, Math.PI * 2);
+    ctx.arc(0, -12, 27, 0, Math.PI * 2);
+    ctx.arc(23, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#59ad61';
+    ctx.beginPath();
+    ctx.arc(-7, -17, 12, 0, Math.PI * 2);
+    ctx.arc(20, -7, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawFlower(x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    ctx.strokeStyle = '#287b3d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -17);
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 5, -21 + Math.sin(a) * 5, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ffd64d';
+    ctx.beginPath();
+    ctx.arc(0, -21, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawGarden() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#77c8f5');
+    sky.addColorStop(0.62, '#d0edff');
+    sky.addColorStop(1, '#b5e7a0');
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sun
+    ctx.fillStyle = 'rgba(255,238,150,0.28)';
+    ctx.beginPath();
+    ctx.arc(W * 0.82, H * 0.15, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff0a8';
+    ctx.beginPath();
+    ctx.arc(W * 0.82, H * 0.15, 27, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clouds
+    drawCloud(W * 0.18, H * 0.17, 0.8);
+    drawCloud(W * 0.54, H * 0.11, 0.62);
+    drawCloud(W * 0.98, H * 0.27, 0.75);
+
+    // Distant hills
+    ctx.fillStyle = '#9edb9a';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.51);
+    ctx.quadraticCurveTo(W * 0.25, H * 0.35, W * 0.48, H * 0.51);
+    ctx.quadraticCurveTo(W * 0.76, H * 0.36, W, H * 0.49);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.fill();
+
+    // Far trees
+    drawTree(W * 0.08, H * 0.62, 0.75);
+    drawTree(W * 0.92, H * 0.61, 0.85);
+
+    // Grass
+    const grass = ctx.createLinearGradient(0, H * 0.53, 0, H);
+    grass.addColorStop(0, '#76c85d');
+    grass.addColorStop(1, '#3c9c50');
+
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, H * 0.53, W, H * 0.47);
+
+    // Ground path
+    ctx.fillStyle = 'rgba(226,202,143,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, H * 0.89, W * 0.43, H * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bushes
+    drawBush(W * 0.16, H * 0.63, 0.9);
+    drawBush(W * 0.82, H * 0.62, 1.0);
+    drawBush(W * 0.04, H * 0.76, 0.65);
+    drawBush(W * 0.96, H * 0.75, 0.7);
+
+    // Foreground flowers
+    const colors = ['#ff8db0', '#fff1a3', '#ffffff', '#c8a2ff'];
+
+    for (let i = 0; i < 13; i++) {
+      const x = (i / 12) * W + (i % 2 ? 8 : -5);
+      const y = H * (0.72 + (i % 3) * 0.065);
+      drawFlower(x, y, 0.7 + (i % 3) * 0.12, colors[i % colors.length]);
+    }
+
+    // Grass blades
+    ctx.strokeStyle = 'rgba(34,119,53,0.55)';
+    ctx.lineWidth = 2;
+
+    for (let i = 0; i < 65; i++) {
+      const x = (i * 73) % W;
+      const y = H * (0.59 + ((i * 17) % 35) / 100);
+
+      ctx.beginPath();
+      ctx.moveTo(x, y + 8);
+      ctx.lineTo(x - 3, y);
+      ctx.moveTo(x + 2, y + 8);
+      ctx.lineTo(x + 6, y + 1);
+      ctx.stroke();
+    }
   }
 
   // ---------- STICKMAN ----------
-  // Existing spring-driven skeleton and dodge animations preserved.
+  // Spring-driven skeleton: each dodge only sets timed targets, the springs
+  // supply acceleration, overlap, follow-through and recovery.
 
-  const INK = '#08090d';
-  const INK_FAR = '#08090d';
-  const RIM = '#08090d';
+  const INK = '#20263b', INK_FAR = '#3a4466', RIM = 'rgba(245,249,255,0.9)';
 
   const IDLE = {
     hx: 0, hy: 0, jump: 0, lean: 0, curve: 0, tilt: 0, twist: 0, pitch: 0,
@@ -388,6 +526,7 @@
     lhx: -15, lhy: 36, rhx: 15, rhy: 36
   };
 
+  // [stiffness, damping]: hips lead, spine follows, head and hands trail
   const SPRING = {
     hx: [23, 0.78], hy: [24, 0.75], jump: [21, 0.72],
     lean: [22, 0.7], curve: [19, 0.62], tilt: [15, 0.5],
@@ -412,16 +551,16 @@
       rig.pos[k] = IDLE[k];
       rig.vel[k] = 0;
     }
-
     rig.scarf = Array.from({ length: 7 }, (_, i) => ({
       x: i * 3, y: -88 + i * 3, px: i * 3, py: -88 + i * 3
     }));
-
     Object.assign(anim, {
       frames: null, time: 0, recent: [], idle: {}, idleTimer: 1.5, effort: 0
     });
   }
 
+  // Every move: d = direction (+1 / -1), a = random strength.
+  // wind = anticipation, peak = the evasion.
   const MOVES = {
     sideLean: { zones: ['high', 'mid'], make: (d, a) => ({
       wind: { hx: 7 * d, lean: 0.12 * d, hy: 4 },
@@ -503,22 +642,13 @@
     anim.lastDir = d;
 
     const { wind, peak } = MOVES[name].make(d, rand(0.9, 1.12));
-
     for (const k of ['lhx', 'lhy', 'rhx', 'rhy']) {
       if (k in peak) peak[k] += rand(-5, 5);
     }
 
-    const follow = {
-      ...peak,
-      tilt: (peak.tilt || 0) * 0.4,
-      jump: (peak.jump || 0) * 0.75
-    };
-
-    const settle = {
-      hy: peak.jump ? 13 : 5,
-      hx: (peak.hx || 0) * 0.2,
-      lhx: -24, rhx: 24, lhy: 28, rhy: 28
-    };
+    // follow-through drifts a little past the peak; settle absorbs the landing
+    const follow = { ...peak, tilt: (peak.tilt || 0) * 0.4, jump: (peak.jump || 0) * 0.75 };
+    const settle = { hy: peak.jump ? 13 : 5, hx: (peak.hx || 0) * 0.2, lhx: -24, rhx: 24, lhy: 28, rhy: 28 };
 
     anim.frames = [
       { until: 0.055, pose: wind },
@@ -526,13 +656,11 @@
       { until: 0.45, pose: follow },
       { until: 0.62, pose: settle }
     ];
-
     anim.time = 0;
   }
 
   function newIdlePosture() {
     const s = Math.random() < 0.5 ? -1 : 1;
-
     const options = [
       {},
       { hx: 5 * s, lean: -0.05 * s, tilt: 0.1 * s },
@@ -540,20 +668,20 @@
       { hy: 2, twist: 0.18 * s, rhx: 20, rhy: 21 },
       { tilt: 0.08 * s, lhx: -11, lhy: 38, rhx: 11, rhy: 38, lfx: -19, rfx: 19 }
     ];
-
     anim.idle = options[Math.floor(Math.random() * options.length)];
     anim.idleTimer = rand(1.8, 4);
   }
 
   function updateCharacter(dt) {
     dude.breath += dt;
+    dude.blink = Math.max(0, dude.blink - dt);
+    if (Math.random() < dt * 0.35) dude.blink = 0.13;
 
     let target = anim.idle;
 
     if (anim.frames) {
       anim.time += dt;
       const frame = anim.frames.find(f => anim.time < f.until);
-
       if (frame) target = frame.pose;
       else {
         anim.frames = null;
@@ -573,62 +701,41 @@
       for (const k in IDLE) {
         const [w, z] = SPRING[k];
         const goal = k in target ? target[k] : IDLE[k];
-
-        rig.vel[k] += (
-          w * w * (goal - rig.pos[k]) -
-          2 * z * w * rig.vel[k]
-        ) * h;
-
+        rig.vel[k] += (w * w * (goal - rig.pos[k]) - 2 * z * w * rig.vel[k]) * h;
         rig.pos[k] += rig.vel[k] * h;
       }
     }
 
+    // Scarf: a short verlet chain pinned to the neck
     const neck = buildSkeleton().neck;
     const c = rig.scarf;
-
     c[0].x = neck.x;
     c[0].y = neck.y + 2;
 
     for (let i = 1; i < c.length; i++) {
       const q = c[i];
-      const vx = (q.x - q.px) * 0.9;
-      const vy = (q.y - q.py) * 0.9;
-
+      const vx = (q.x - q.px) * 0.9, vy = (q.y - q.py) * 0.9;
       q.px = q.x;
       q.py = q.y;
-
       q.x += vx + (45 + Math.sin(dude.breath * 5 + i) * 35) * dt * dt;
       q.y += vy + 260 * dt * dt;
-
-      const dx = q.x - c[i - 1].x;
-      const dy = q.y - c[i - 1].y;
+      const dx = q.x - c[i - 1].x, dy = q.y - c[i - 1].y;
       const len = Math.hypot(dx, dy) || 1;
-
       q.x = c[i - 1].x + dx / len * 5;
       q.y = c[i - 1].y + dy / len * 5;
     }
   }
 
+  // Two-bone inverse kinematics: returns the middle joint and the end point
   function solveLimb(root, goal, l1, l2, bend) {
-    const dx = goal.x - root.x;
-    const dy = goal.y - root.y;
+    const dx = goal.x - root.x, dy = goal.y - root.y;
     const raw = Math.hypot(dx, dy) || 0.001;
     const d = clamp(raw, Math.abs(l1 - l2) + 7, l1 + l2 - 0.4);
     const base = Math.atan2(dy, dx);
-
-    const a = base + bend * Math.acos(
-      clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
-    );
-
+    const a = base + bend * Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
     return {
-      mid: {
-        x: root.x + Math.cos(a) * l1,
-        y: root.y + Math.sin(a) * l1
-      },
-      end: {
-        x: root.x + Math.cos(base) * d,
-        y: root.y + Math.sin(base) * d
-      }
+      mid: { x: root.x + Math.cos(a) * l1, y: root.y + Math.sin(a) * l1 },
+      end: { x: root.x + Math.cos(base) * d, y: root.y + Math.sin(base) * d }
     };
   }
 
@@ -636,27 +743,21 @@
     const p = rig.pos;
     const breath = Math.sin(dude.breath * 2.3);
     const spine = 1 - clamp(Math.abs(p.pitch), 0, 1) * 0.28;
-
     const step = (from, angle, len) => ({
       x: from.x + Math.sin(angle) * len,
       y: from.y - Math.cos(angle) * len
     });
 
-    const hip = {
-      x: p.hx,
-      y: -54 + p.hy - p.jump + breath * 0.5
-    };
-
+    const hip = { x: p.hx, y: -54 + p.hy - p.jump + breath * 0.5 };
     const upper = p.lean + p.curve;
     const mid = step(hip, p.lean, 17 * spine);
     const chest = step(mid, upper, (17 + breath * 0.7) * spine);
     const neck = step(chest, upper, 5);
     const head = step(neck, upper * 0.65 + p.tilt, 13);
-
     head.y += p.pitch * 5;
 
+    // shoulders narrow as the torso turns
     const half = 10 * (1 - Math.min(0.75, Math.abs(p.twist) * 0.75));
-
     const shoulder = side => ({
       x: chest.x + Math.cos(upper) * half * side,
       y: chest.y + Math.sin(upper) * half * side + 2 - breath * 0.8 - side * p.twist * 3
@@ -664,23 +765,15 @@
 
     const arm = (side, hx, hy) => {
       const root = shoulder(side);
-      const c = Math.cos(upper * 0.5);
-      const s = Math.sin(upper * 0.5);
-
-      const goal = {
-        x: root.x + hx * c - hy * s,
-        y: root.y + hx * s + hy * c
-      };
-
+      const c = Math.cos(upper * 0.5), s = Math.sin(upper * 0.5);
+      const goal = { x: root.x + hx * c - hy * s, y: root.y + hx * s + hy * c };
       goal.y = Math.min(goal.y, -3);
-
       return { root, ...solveLimb(root, goal, 21, 20, -side) };
     };
 
     const leg = (side, fx, fy) => {
       const root = { x: hip.x + side * 5, y: hip.y };
       const goal = { x: fx, y: Math.min(-4, -4 + fy - p.jump) };
-
       return { root, ...solveLimb(root, goal, 28, 27, -side) };
     };
 
@@ -694,31 +787,22 @@
     };
   }
 
+  // Tapered, softly curved stroke through three points (flexible, not stick-like)
   function ribbon(a, b, c, w1, w2, color) {
-    const lerp = (p, q, t) => ({
-      x: p.x + (q.x - p.x) * t,
-      y: p.y + (q.y - p.y) * t
-    });
-
-    const s = lerp(a, b, 0.55);
-    const e = lerp(b, c, 0.45);
+    const lerp = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    const s = lerp(a, b, 0.55), e = lerp(b, c, 0.45);
     const pts = [a];
-
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
       pts.push(lerp(lerp(s, b, t), lerp(b, e, t), t));
     }
-
     pts.push(c);
-    ctx.lineCap = 'round';
 
+    ctx.lineCap = 'round';
     for (const [stroke, extra] of [[RIM, 2.4], [color, 0]]) {
       ctx.strokeStyle = stroke;
-
       for (let i = 1; i < pts.length; i++) {
-        ctx.lineWidth = w1 + (w2 - w1) * (i / (pts.length - 1));
-        ctx.lineWidth += extra;
-
+        ctx.lineWidth = w1 + (w2 - w1) * (i / (pts.length - 1)) + extra;
         ctx.beginPath();
         ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
         ctx.lineTo(pts[i].x, pts[i].y);
@@ -736,95 +820,85 @@
 
   function drawArm(arm, color) {
     ribbon(arm.root, arm.mid, arm.end, 6.4, 4, color);
-
-    const a = Math.atan2(
-      arm.end.y - arm.mid.y,
-      arm.end.x - arm.mid.x
-    );
-
-    oval(
-      arm.end.x + Math.cos(a) * 2,
-      arm.end.y + Math.sin(a) * 2,
-      4.3, 3.2, a, color
-    );
+    const a = Math.atan2(arm.end.y - arm.mid.y, arm.end.x - arm.mid.x);
+    oval(arm.end.x + Math.cos(a) * 2, arm.end.y + Math.sin(a) * 2, 4.3, 3.2, a, color);
   }
 
   function drawLeg(leg, side, color) {
     ribbon(leg.root, leg.mid, leg.end, 8, 5, color);
-
     const air = clamp((-4 - leg.end.y) / 30, 0, 1);
     const angle = side * air * 0.6;
-
-    oval(
-      leg.end.x + side * 4,
-      leg.end.y + 1.5,
-      8.2, 4.1, angle, color
-    );
-
-    oval(
-      leg.end.x + side * 6,
-      leg.end.y,
-      3, 1.2, angle, color
-    );
+    oval(leg.end.x + side * 4, leg.end.y + 1.5, 8.2, 4.1, angle, color);
+    oval(leg.end.x + side * 6, leg.end.y, 3, 1.2, angle, 'rgba(255,255,255,0.35)');
   }
 
-  // Cold, emotionless face. Solid black head, no glow or changing expression.
-  function drawFace(sk) {
+  function drawFace(sk, look, closed) {
+    const turn = rig.pos.twist * 4;
+    const nod = rig.pos.pitch * 2.5;
+
     ctx.save();
     ctx.translate(sk.head.x, sk.head.y);
     ctx.rotate(sk.headAngle);
 
+    ctx.shadowColor = '#b9d9ff';
+    ctx.shadowBlur = 10;
+    oval(0, 0, 13, 14, 0, '#f5f5ff');
     ctx.shadowBlur = 0;
-    oval(0, 0, 13, 14, 0, INK);
 
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.ellipse(0, 0, 13, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Simple black hair silhouette.
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-
+    // hair tuft that lags behind the head
+    const flick = clamp(-rig.vel.hx * 0.04, -7, 7);
     ctx.beginPath();
-    ctx.moveTo(-3, -12);
-    ctx.quadraticCurveTo(0, -22, 8, -18);
-    ctx.moveTo(0, -13);
-    ctx.quadraticCurveTo(-5, -20, -9, -18);
+    ctx.moveTo(-3, -13);
+    ctx.quadraticCurveTo(0, -23, 8 + flick, -19);
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(-4, -20, -9 + flick, -19);
     ctx.stroke();
 
-    // Narrow, still eyes.
-    ctx.strokeStyle = '#f1f1f1';
-    ctx.lineWidth = 1.8;
-
-    ctx.beginPath();
-    ctx.moveTo(-7, -2);
-    ctx.lineTo(-3, -2);
-    ctx.moveTo(3, -2);
-    ctx.lineTo(7, -2);
-    ctx.stroke();
-
-    // Flat, emotionless mouth.
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-3, 6);
-    ctx.lineTo(3, 6);
-    ctx.stroke();
+    for (const side of [-1, 1]) {
+      const x = side * 4.6 + turn;
+      const y = -2 + nod;
+      ctx.beginPath();
+      if (closed) {
+        ctx.moveTo(x - 2.5, y - 2); ctx.lineTo(x + 2.5, y + 2);
+        ctx.moveTo(x + 2.5, y - 2); ctx.lineTo(x - 2.5, y + 2);
+      } else if (dude.blink > 0) {
+        ctx.moveTo(x - 2.5, y); ctx.lineTo(x + 2.5, y);
+      } else {
+        oval(x + look.x, y + look.y, 1.8, 2.2 + anim.effort * 0.5, 0, INK);
+        ctx.beginPath();
+        // one raised brow: smug when idle, focused while dodging
+        ctx.moveTo(x - 3, y - 5.5 - (side > 0 ? 1.8 * (1 - anim.effort) : 0));
+        ctx.lineTo(x + 3, y - 5.5 + side * -1.6 * anim.effort);
+      }
+      ctx.stroke();
+    }
 
+    ctx.beginPath();
+    if (closed) {
+      ctx.arc(turn, 8, 3, Math.PI, 0);
+    } else if (anim.effort > 0.55) {
+      ctx.ellipse(turn, 6 + nod, 2.2, 2.6, 0, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(turn - 4, 5.5 + nod);
+      ctx.quadraticCurveTo(turn, 8.5 + nod, turn + 5, 3.8 + nod);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
   function drawScarf() {
     const c = rig.scarf;
-
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#e8485f';
-
     for (let i = 1; i < c.length; i++) {
       ctx.lineWidth = 7 - i * 0.7;
-
       ctx.beginPath();
       ctx.moveTo(c[i - 1].x, c[i - 1].y);
       ctx.lineTo(c[i].x, c[i].y);
@@ -832,32 +906,24 @@
     }
   }
 
-  function drawBody(sk) {
+  function drawBody(sk, look, closed) {
     const turned = rig.pos.twist > 0;
     const back = turned ? sk.armR : sk.armL;
     const front = turned ? sk.armL : sk.armR;
 
-    drawLeg(sk.legL, -1, INK);
-    drawLeg(sk.legR, 1, INK);
-    drawArm(back, INK);
-
+    drawLeg(sk.legL, -1, turned ? INK : INK_FAR);
+    drawLeg(sk.legR, 1, turned ? INK_FAR : INK);
+    drawArm(back, INK_FAR);
     drawScarf();
-
     ribbon(sk.hip, sk.mid, sk.chest, 11, 15, INK);
     ribbon(sk.armL.root, sk.chest, sk.armR.root, 7, 7, INK);
-
     oval(sk.hip.x, sk.hip.y, 7.5, 6, rig.pos.lean, INK);
     ribbon(sk.chest, sk.neck, sk.head, 6, 5, INK);
 
-    oval(
-      sk.neck.x,
-      sk.neck.y + 1,
-      7, 3.6,
-      rig.pos.lean + rig.pos.curve,
-      '#e8485f'
-    );
+    // scarf collar
+    oval(sk.neck.x, sk.neck.y + 1, 7, 3.6, rig.pos.lean + rig.pos.curve, '#e8485f');
 
-    drawFace(sk);
+    drawFace(sk, look, closed);
     drawArm(front, INK);
   }
 
@@ -872,17 +938,20 @@
     const scale = charScale();
     const sk = buildSkeleton();
 
+    // eyes follow the incoming object
+    const look = { x: 0, y: 0 };
+    const o = throws[throws.length - 1];
+    if (o) {
+      look.x = clamp(((o.x - cx) / scale - sk.head.x) / 30, -1.6, 1.6);
+      look.y = clamp(((o.y - base) / scale - sk.head.y) / 40, -1.2, 1.4);
+    }
+
     ctx.save();
     ctx.translate(cx, base);
     ctx.scale(scale, scale);
-
-    drawShadow(
-      (sk.legL.end.x + sk.legR.end.x) / 2,
-      18 + Math.abs(sk.legR.end.x - sk.legL.end.x) * 0.4,
-      rig.pos.jump
-    );
-
-    drawBody(sk);
+    drawShadow((sk.legL.end.x + sk.legR.end.x) / 2,
+      18 + Math.abs(sk.legR.end.x - sk.legL.end.x) * 0.4, rig.pos.jump);
+    drawBody(sk, look, false);
     ctx.restore();
   }
 
@@ -891,20 +960,15 @@
     const k = t * t * (3 - 2 * t);
     const scale = charScale();
     const sk = buildSkeleton();
-    const bounce = t < 1
-      ? 0
-      : Math.max(0, 1 - (dude.fall - 0.85) * 4) * 3;
+    const bounce = t < 1 ? 0 : Math.max(0, 1 - (dude.fall - 0.85) * 4) * 3;
 
     ctx.save();
     ctx.translate(W * dude.x, H * dude.y);
     ctx.scale(scale, scale);
-
     drawShadow(0, 30 + 40 * k, 0);
-
     ctx.translate(55 * k, -11 * k - bounce);
     ctx.rotate(-1.53 * k * k);
-
-    drawBody(sk);
+    drawBody(sk, { x: 0, y: 0 }, t > 0.3);
     ctx.restore();
   }
 
@@ -916,7 +980,6 @@
     ctx.font = '20px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-
     ctx.shadowColor = o.id === 'candy' ? '#ffd66b' : '#ffffff';
     ctx.shadowBlur = o.id === 'candy' ? 22 : 10;
 
@@ -927,7 +990,8 @@
   function render() {
     ctx.clearRect(0, 0, W, H);
 
-    // Keep the HTML/CSS bedroom visible behind the transparent canvas.
+    drawGarden();
+
     if (!defeated) {
       drawDude();
     } else {
@@ -935,6 +999,17 @@
     }
 
     throws.forEach(drawObject);
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = '#ffe49b';
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
   }
 
   function loop(now) {
@@ -942,7 +1017,7 @@
     last = now;
 
     if (started && !defeated) update(dt);
-    else if (!defeated) updateCharacter(dt);
+    else if (!defeated) updateCharacter(dt); // breathe on the start screen
     else dude.fall += dt;
 
     render();
