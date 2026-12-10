@@ -62,6 +62,8 @@
   };
 
   let lastZone = '';
+  let launchWait = 0;        // keeps a small gap between rapid throws
+  const LAUNCH_GAP = 0.7;
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -249,15 +251,19 @@
     }
 
     initAudio();
-    sfx.toss();
 
-    const startX = W * 0.5;
+    // Left-hand buttons throw from the left, right-hand buttons from the right
+    const slot = Array.from(document.querySelectorAll('.item')).indexOf(btn);
+    const side = slot < 3 ? -1 : slot > 3 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+
+    const startX = W * (0.5 + side * 0.38);
     const startY = H * 0.84;
 
     // Aim at the head, body or legs so each dodge has something to avoid
-    const heights = { high: 100, mid: 70, low: 24 };
-    const zones = Object.keys(heights).filter(z => z !== lastZone);
-    const zone = id === 'candy' ? 'high' : zones[Math.floor(Math.random() * zones.length)];
+    const heights = { high: 112, low: 12 };
+    // mostly alternate, so the next move is hard to guess
+    const other = lastZone === 'high' ? 'low' : 'high';
+    const zone = id === 'candy' ? 'high' : Math.random() < 0.75 ? other : (lastZone || 'high');
     lastZone = zone;
 
     const aimX = W * 0.5;
@@ -266,7 +272,8 @@
     throws.push({
       id,
       icon,
-      drift: Math.random() < 0.5 ? -1 : 1,
+      wait: launchWait,
+      launched: false,
       x: startX,
       y: startY,
       sx: startX,
@@ -280,6 +287,7 @@
       dodged: false,
       hit: false
     });
+    launchWait += LAUNCH_GAP;
 
   }
 
@@ -327,6 +335,7 @@
 
     dude.fall = 0;
     resetCharacter();
+    launchWait = 0;
 
     scoreEl.textContent = '000';
     $('faintOverlay').classList.add('hidden');
@@ -336,6 +345,26 @@
 
     hint.textContent = 'Tap an item below to throw it.';
     showSpeech('Try again. I’m bored.', 1800);
+  }
+
+  function flightPoint(o, time) {
+    // candy keeps its slow-down finish; everything else flies straight through
+    let t = time, ease = time;
+
+    if (o.id === 'candy') {
+      t = Math.min(1, time);
+      ease = t < 0.65
+        ? 0.5 * (t / 0.65)
+        : 0.5 + 0.5 * (1 - Math.pow(1 - (t - 0.65) / 0.35, 3));
+    }
+
+    return {
+      x: o.sx + (o.tx - o.sx) * (t > 1 ? 1 + (t - 1) * 2.4 : ease),
+      y: t > 1
+        ? o.ty + (t - 1) * H * (o.zone === 'high' ? 0.06 : 0.1)
+        : o.sy + (o.ty - o.sy) * ease -
+          Math.sin(t * Math.PI) * H * (o.id === 'candy' || o.zone === 'high' ? 0.1 : 0.025)
+    };
   }
 
   function burst(x, y) {
@@ -357,34 +386,38 @@
 
   function update(dt) {
     updateCharacter(dt);
+    launchWait = Math.max(0, launchWait - dt);
 
     for (const o of throws) {
       if (o.hit) continue;
 
+      if (o.wait > 0) {
+        o.wait -= dt;
+        continue;
+      }
+      if (!o.launched) {
+        o.launched = true;
+        sfx.toss();
+      }
+
       o.t += dt / o.duration;
-      const t = Math.min(1, o.t);
+      const pos = flightPoint(o, o.t);
+      o.x = pos.x;
+      o.y = pos.y;
 
-      const ease = t < 0.65
-        ? 0.5 * (t / 0.65)
-        : 0.5 + 0.5 * (1 - Math.pow(1 - (t - 0.65) / 0.35, 3));
-
-      o.x = o.sx + (o.tx - o.sx) * ease;
-      o.y = o.sy + (o.ty - o.sy) * ease - Math.sin(t * Math.PI) * H * 0.12;
-
-      if (t > 0.62 && !o.dodged && o.id !== 'candy') {
+      if (o.t > 0.36 && !o.dodged && o.id !== 'candy') {
         o.dodged = true;
         dodge(o);
         sfx.dodge();
       }
 
       if (o.id !== 'candy' && o.t > 1) {
-        const u = o.t - 1;
-        o.x = o.tx + o.drift * u * W * 0.45;
-        o.y = o.ty + u * H * 0.4;
-        o.fade = Math.max(0, 1 - u / 0.4);
-        if (u >= 0.4) o.hit = true;
+        o.fade = clamp((1.3 - o.t) / 0.2, 0, 1);
+        if (o.t >= 1.3) o.hit = true;
         continue;
       }
+
+      const t = o.t;
 
       if (t >= 1 && o.id === 'candy') {
         o.hit = true;
@@ -710,34 +743,113 @@
     }) }
   };
 
-  function dodge(o) {
-    const zone = o && o.zone ? o.zone : 'mid';
-    let pool = Object.keys(MOVES).filter(n => MOVES[n].zones.includes(zone));
-    const fresh = pool.filter(n => !anim.recent.includes(n));
-    if (fresh.length) pool = fresh;
-
-    const name = pool[Math.floor(Math.random() * pool.length)];
-    anim.recent = [name, ...anim.recent].slice(0, 3);
-
-    const d = Math.random() < 0.7 ? -anim.lastDir : anim.lastDir;
-    anim.lastDir = d;
-
+  function buildFrames(name, d) {
     const { wind, peak } = MOVES[name].make(d, rand(0.9, 1.12));
     for (const k of ['lhx', 'lhy', 'rhx', 'rhy']) {
       if (k in peak) peak[k] += rand(-5, 5);
     }
 
-    // follow-through drifts a little past the peak; settle absorbs the landing
-    const follow = { ...peak, tilt: (peak.tilt || 0) * 0.4, jump: (peak.jump || 0) * 0.75 };
-    const settle = { hy: peak.jump ? 13 : 5, hx: (peak.hx || 0) * 0.2, lhx: -24, rhx: 24, lhy: 28, rhy: 28 };
+    const follow = { ...peak, tilt: (peak.tilt || 0) * 0.4, jump: (peak.jump || 0) * 0.85 };
+    const settle = { hy: peak.jump ? 13 : 5, hx: (peak.hx || 0) * 0.5, lhx: -24, rhx: 24, lhy: 28, rhy: 28 };
 
-    anim.frames = [
+    return [
       { until: 0.055, pose: wind },
-      { until: 0.27, pose: peak },
-      { until: 0.45, pose: follow },
-      { until: 0.62, pose: settle }
+      { until: 0.46, pose: peak },
+      { until: 0.66, pose: follow },
+      { until: 0.8, pose: settle }
     ];
+  }
+
+  function segmentDistance(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+  }
+
+  // Gap between a point and the nearest body part (character units)
+  function bodyGap(p, sk) {
+    let gap = Math.hypot(p.x - sk.head.x, p.y - sk.head.y) - 15;
+    const part = (a, b, r) => { gap = Math.min(gap, segmentDistance(p, a, b) - r); };
+
+    part(sk.hip, sk.mid, 7);
+    part(sk.mid, sk.chest, 8);
+    part(sk.chest, sk.head, 4);
+    part(sk.armL.root, sk.armR.root, 4);
+    for (const limbSet of [sk.armL, sk.armR, sk.legL, sk.legR]) {
+      part(limbSet.root, limbSet.mid, 4);
+      part(limbSet.mid, limbSet.end, 5);
+    }
+    return gap;
+  }
+
+  // Run the springs forward in a sandbox and report the closest approach
+  function rehearse(frames) {
+    const pos = { ...rig.pos }, vel = { ...rig.vel };
+    const scale = charScale();
+    const baseX = W * dude.x, baseY = H * dude.y;
+    const radius = 14 / scale;
+    const step = 1 / 60;
+    let closest = Infinity;
+
+    for (let time = step; time < 1.1 && closest > -20; time += step) {
+      const frame = frames.find(f => time < f.until);
+      stepSprings(frame ? frame.pose : IDLE, step);
+      const sk = buildSkeleton();
+
+      for (const o of throws) {
+        if (o.hit || o.id === 'candy') continue;
+        const t = o.t + (time - Math.max(0, o.wait)) / o.duration;
+        if (t <= 0 || t > 1.27) continue;
+        const q = flightPoint(o, t);
+        const local = { x: (q.x - baseX) / scale, y: (q.y - baseY) / scale };
+        closest = Math.min(closest, bodyGap(local, sk) - radius);
+      }
+    }
+
+    rig.pos = pos;
+    rig.vel = vel;
+    return closest;
+  }
+
+  function dodge(o) {
+    const options = [];
+
+    for (const name in MOVES) {
+      for (const d of [-1, 1]) {
+        const frames = buildFrames(name, d);
+        const gap = rehearse(frames);
+        // among safe moves, favour fresh ones that suit the throw height
+        const style = (MOVES[name].zones.includes(o.zone) ? 2 : 0) +
+          (anim.recent.includes(name) ? 0 : 3) + (d !== anim.lastDir ? 0.5 : 0) +
+          Math.random() * 3;
+        options.push({ name, d, frames, gap, style });
+      }
+    }
+
+    const safe = options.filter(c => c.gap > 3);
+    const choice = safe.length
+      ? safe.sort((a, b) => b.style - a.style)[0]
+      : options.sort((a, b) => b.gap - a.gap)[0];
+
+    anim.recent = [choice.name, ...anim.recent].slice(0, 3);
+    anim.lastDir = choice.d;
+    anim.frames = choice.frames;
+    anim.idle = {};
     anim.time = 0;
+  }
+
+  function stepSprings(target, dt) {
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / steps;
+
+    for (let i = 0; i < steps; i++) {
+      for (const k in IDLE) {
+        const [w, z] = SPRING[k];
+        const goal = k in target ? target[k] : IDLE[k];
+        rig.vel[k] += (w * w * (goal - rig.pos[k]) - 2 * z * w * rig.vel[k]) * h;
+        rig.pos[k] += rig.vel[k] * h;
+      }
+    }
   }
 
   function newIdlePosture() {
@@ -766,26 +878,17 @@
       if (frame) target = frame.pose;
       else {
         anim.frames = null;
-        newIdlePosture();
+        anim.idle = {};
+        anim.idleTimer = 1.5;
       }
     } else {
       anim.idleTimer -= dt;
-      if (anim.idleTimer <= 0) newIdlePosture();
+      if (anim.idleTimer <= 0 && !throws.length) newIdlePosture();
     }
 
     anim.effort += ((anim.frames ? 1 : 0) - anim.effort) * Math.min(1, dt * 9);
 
-    const steps = Math.max(1, Math.ceil(dt * 120));
-    const h = dt / steps;
-
-    for (let i = 0; i < steps; i++) {
-      for (const k in IDLE) {
-        const [w, z] = SPRING[k];
-        const goal = k in target ? target[k] : IDLE[k];
-        rig.vel[k] += (w * w * (goal - rig.pos[k]) - 2 * z * w * rig.vel[k]) * h;
-        rig.pos[k] += rig.vel[k] * h;
-      }
-    }
+    stepSprings(target, dt);
 
     // Scarf: a short verlet chain pinned to the neck
     const neck = buildSkeleton().neck;
@@ -1016,7 +1119,7 @@
 
     // eyes follow the incoming object
     const look = { x: 0, y: 0 };
-    const o = throws[throws.length - 1];
+    const o = throws.find(item => item.wait <= 0);
     if (o) {
       look.x = clamp(((o.x - cx) / scale - sk.head.x) / 30, -1.6, 1.6);
       look.y = clamp(((o.y - base) / scale - sk.head.y) / 40, -1.2, 1.4);
@@ -1049,11 +1152,13 @@
   }
 
   function drawObject(o) {
+    if (o.wait > 0) return;
+
     ctx.save();
     ctx.translate(o.x, o.y);
     ctx.rotate(o.spin + o.t * 8);
 
-    ctx.font = '20px system-ui';
+    ctx.font = '29px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalAlpha = o.fade === undefined ? 1 : o.fade;
