@@ -16,7 +16,7 @@
     chair: '🪑',
     axe: '🪓',
     notebook: '📓',
-    drum: '🥁',
+    donut: '🍩',
     yarn: '🧶',
     candy: '🍬'
   };
