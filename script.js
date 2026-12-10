@@ -17,7 +17,7 @@
     axe: '🪓',
     notebook: '📓',
     drum: '🥁',
-    yoyo: '🪀',
+    yarn: '🧶',
     candy: '🍬'
   };
 
