@@ -49,3 +49,58 @@
 .rug{left:28%;bottom:3%;width:44%;height:18%;border-radius:4px;background:repeating-linear-gradient(0deg,#30366f 0 8px,#454b91 9px 11px);border:3px solid #25295f;transform:perspective(180px) rotateX(12deg);opacity:1}
 .room-label,.target-name{z-index:4}.room-label{color:#d8dcff}.target-name span{color:#f4eaff}
 @media(max-width:620px){.window{left:38%;width:27%}.bed{width:35%}.desk{right:35%;width:23%}.bookcase{right:26%;width:12%}.door{right:6%;width:16%}.poster-frame{left:20%;width:11%}}
+
+/* GARDEN BACKGROUND RESTORE — append this at the VERY END of style.css */
+.arena{
+  background:linear-gradient(180deg,#101d3d 0%,#182b45 48%,#263b3b 70%,#172b29 100%)!important;
+  border:2px solid #263d43!important;
+  box-shadow:0 18px 55px #050717aa,inset 0 0 0 2px #9bd4a011!important;
+}
+.arena:before{
+  background:linear-gradient(180deg,#07132922 0%,transparent 48%,#071b1a55 100%)!important;
+  z-index:2;pointer-events:none;
+}
+/* Remove every indoor/bedroom prop without touching the game canvas or HUD. */
+.arena .window,.arena .wall-frame,.arena .wall-shelf,.arena .bed,
+.arena .desk,.arena .bookcase,.arena .door,.arena .coat,
+.arena .ball,.arena .shoes{display:none!important}
+.back-wall{
+  inset:0 0 25%!important;
+  background:linear-gradient(180deg,#101b3a 0%,#203957 58%,#49604e 100%)!important;
+  overflow:hidden;
+}
+.back-wall:before,.back-wall:after{content:"";position:absolute;bottom:-3%;width:34%;height:105%;
+  background:radial-gradient(ellipse at 50% 18%,#456d52 0 12%,transparent 12.5%),
+    radial-gradient(ellipse at 30% 34%,#315b45 0 22%,transparent 22.5%),
+    radial-gradient(ellipse at 70% 40%,#274d3e 0 27%,transparent 27.5%),
+    linear-gradient(90deg,transparent 42%,#382f29 43% 57%,transparent 58%);
+  filter:drop-shadow(0 5px 8px #07120f88);opacity:.95;
+}
+.back-wall:before{left:-5%}
+.back-wall:after{right:-5%;transform:scaleX(-1);opacity:.85}
+.arena .plant{left:8%!important;top:auto!important;bottom:18%!important;width:100px!important;height:90px!important;z-index:2;transform:none!important}
+.arena .plant b{left:34px!important;width:34px!important;height:25px!important;background:#3d4934!important;clip-path:polygon(10% 0,90% 0,75% 100%,25% 100%)}
+.arena .plant i{bottom:20px!important;left:43px!important;width:22px!important;height:54px!important;background:#397b50!important}
+.arena .plant i:nth-child(2){left:19px!important;height:42px!important;background:#4b965b!important}
+.arena .plant i:nth-child(3){left:62px!important;height:45px!important;background:#2e6848!important}
+.floor{
+  height:29%!important;
+  background:repeating-linear-gradient(165deg,#244a35 0 12px,#2c563b 13px 25px,#315b3c 26px 38px)!important;
+  border-top:4px solid #52694a!important;
+}
+.floor-line{display:none!important}
+.rug{
+  left:29%!important;bottom:2%!important;width:42%!important;height:19%!important;
+  border-radius:50%!important;
+  background:linear-gradient(180deg,#6c6245,#514a37)!important;
+  border:3px solid #827653!important;
+  transform:perspective(180px) rotateX(12deg)!important;
+  opacity:.95!important;
+}
+.room-label{color:#c4d9bd!important}
+.room-label:after{content:"  ·  MOONLIT GARDEN";color:#b7d8b4}
+.target-name span{color:#f0f4dc!important}
+@media(max-width:620px){.arena .plant{left:3%!important;bottom:18%!important;transform:scale(.8)!important;transform-origin:bottom left!important}}
+
+
+
