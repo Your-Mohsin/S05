@@ -18,6 +18,7 @@
     notebook: '📓',
     donut: '🍩',
     yarn: '🧶',
+    tomato: '🍅',
     candy: '🍬'
   };
 
