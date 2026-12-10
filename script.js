@@ -28,13 +28,21 @@
   ];
 
   const achievementData = [
-    ['🪑', 'Take A Seat', 'You threw a chair. Rude.'],
-    ['🪓', 'Overreacting', 'You brought an axe to a dodge contest.'],
-    ['📓', 'Academic Weapon', 'The notebook has been deployed.'],
-    ['🍩', 'Glazed And Confused', 'You wasted a perfectly good donut.'],
-    ['🧶', 'String Theory', 'The yarn joined the chaos.'],
-    ['🍬', 'Hall of Fame', 'You discovered the one thing he cannot dodge.']
+    ['😏', 'Nice Try!', '10 objects missed.'],
+    ['🎯', 'Professional Miss', '25 objects missed.'],
+    ['🤦', 'Bro Can’t Aim', '50 objects missed.'],
+    ['⚡', 'No Breaks', '10 objects thrown non-stop.'],
+    ['😤', 'Anger Issues', '20 objects thrown non-stop.'],
+    ['🍬', 'Candy', 'You defeated him with the secret candy.']
   ];
+
+  // Progress for the Hall of Shame
+  const MISS_GOALS = { 10: 0, 25: 1, 50: 2 };     // misses: achievement
+  const STREAK_GOALS = { 10: 3, 20: 4 };          // throws: achievement
+  const STREAK_PAUSE = 3000;                      // ms of rest that ends a streak
+  let misses = 0;
+  let streak = 0;
+  let lastThrowAt = 0;
 
   let W = 0;
   let H = 0;
@@ -167,15 +175,60 @@
     );
   }
 
+  // Achievements that unlock together are shown one after another
+  const toastQueue = [];
+
+  // ---------- DIALOGUE ----------
+  let holdUntil = 0;        // stops "Too slow." cutting off a longer line
+  let mohsinAt = 0;         // miss count when the Mohsin line last played
+  let followUp = 0;
+
+  function special(line) {
+    holdUntil = Date.now() + 2200;
+    showSpeech(line, 2200);
+  }
+
+  // Called each time an object misses. run = throws made non-stop so far.
+  function missDialogue(run) {
+    const [tooSlow, bored, aim, notMe, blame, askMohsin, sentYou] = lines;
+    const busy = Date.now() < holdUntil;
+
+    if (run === 5 || run === 15) {
+      special(notMe);
+    } else if (misses % 20 === 0) {
+      special(bored);
+    } else if (misses % 11 === 0 && recipeStep < recipe.length) {
+      special(askMohsin);
+    } else if (misses % 7 === 0) {
+      special(aim);
+    } else if (!busy && misses > 3 && misses - mohsinAt >= 12 && Math.random() < 0.12) {
+      mohsinAt = misses;
+      special(sentYou);
+      holdUntil += 2200;
+      followUp = setTimeout(() => {
+        if (!defeated) special(blame);
+      }, 2300);
+    } else if (!busy) {
+      showSpeech(tooSlow, 1000);
+    }
+  }
+
   function showToast(message) {
-    toast.textContent = message;
+    toastQueue.push(message);
+    if (toastQueue.length === 1) nextToast();
+  }
+
+  function nextToast() {
+    toast.textContent = toastQueue[0];
     toast.classList.add('show');
 
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(
-      () => toast.classList.remove('show'),
-      2600
-    );
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      toastTimer = setTimeout(() => {
+        toastQueue.shift();
+        if (toastQueue.length) nextToast();
+      }, 300);
+    }, 2200);
   }
 
   function unlockAch(id) {
@@ -188,7 +241,7 @@
   }
 
   function renderAchievements() {
-    $('achievementList').innerHTML = achievementData.map((a, i) => `
+    const card = (a, i) => `
       <div class="achievement ${achievements.has(i) ? '' : 'locked-ach'}">
         <span class="badge">${achievements.has(i) ? a[0] : '🔒'}</span>
         <div>
@@ -196,7 +249,13 @@
           <small>${achievements.has(i) ? a[2] : 'Not unlocked yet'}</small>
         </div>
       </div>
-    `).join('');
+    `;
+
+    $('achievementList').innerHTML =
+      '<p class="eyebrow">HALL OF SHAME</p>' +
+      achievementData.slice(0, 5).map(card).join('') +
+      '<p class="eyebrow">HALL OF FAME</p>' +
+      card(achievementData[5], 5);
   }
 
   // The locked button is the candy; every other item is known by its label
@@ -233,10 +292,12 @@
       ? '🍬'
       : btn.querySelector('.item-icon').textContent.trim() || fallbackIcons[id] || '📦';
 
-    if (id === 'candy') {
-      recipe.forEach((_, i) => achievements.add(i));
-      unlockAch(5);
-    } else {
+    if (id !== 'candy') {
+      const now = Date.now();
+      streak = now - lastThrowAt <= STREAK_PAUSE ? streak + 1 : 1;
+      lastThrowAt = now;
+      if (streak in STREAK_GOALS) unlockAch(STREAK_GOALS[streak]);
+
       // Must be tapped back to back; once open, it stays open
       if (recipeStep < recipe.length) {
         if (id === recipe[recipeStep]) recipeStep++;
@@ -245,9 +306,6 @@
         if (recipeStep === recipe.length) updateInventory();
       }
 
-      if (Math.random() < 0.4) {
-        showSpeech(lines[Math.floor(Math.random() * lines.length)]);
-      }
     }
 
     initAudio();
@@ -274,6 +332,7 @@
       icon,
       wait: launchWait,
       launched: false,
+      run: streak,
       x: startX,
       y: startY,
       sx: startX,
@@ -332,6 +391,15 @@
     throws = [];
     particles = [];
     achievements.clear();
+    clearTimeout(toastTimer);
+    toastQueue.length = 0;
+    toast.classList.remove('show');
+    misses = 0;
+    streak = 0;
+    lastThrowAt = 0;
+    holdUntil = 0;
+    mohsinAt = 0;
+    clearTimeout(followUp);
 
     dude.fall = 0;
     resetCharacter();
@@ -412,6 +480,13 @@
       }
 
       if (o.id !== 'candy' && o.t > 1) {
+        if (!o.missed) {
+          o.missed = true;
+          misses++;
+          if (misses in MISS_GOALS) unlockAch(MISS_GOALS[misses]);
+          missDialogue(o.run);
+        }
+
         o.fade = clamp((1.3 - o.t) / 0.2, 0, 1);
         if (o.t >= 1.3) o.hit = true;
         continue;
@@ -425,6 +500,7 @@
         if (o.id === 'candy') {
           defeated = true;
           sfx.defeat();
+          unlockAch(5);
           dude.fall = 0;
 
           burst(o.tx, o.ty);
